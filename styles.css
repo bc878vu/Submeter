@@ -176,8 +176,7 @@ table.data tbody tr[data-view-bill]{cursor:pointer}
 /* Reports: compact filter bar — controls bottom-aligned with their inputs,
    result title in navy with a row-count meta line. */
 .rep-controls{align-items:flex-end}
-.rep-controls label{flex:1 1 150px;min-width:0}
-.rep-controls label .input{width:100%}
+.rep-controls .filter-field{flex-basis:160px}
 .rep-controls .btn{flex:none}
 #repOut h3{color:var(--navy);font-size:15px;margin:0 0 2px}
 .rep-meta{font-size:12.5px;color:var(--muted);margin:0 0 10px}
@@ -235,6 +234,10 @@ table.data tbody tr[data-view-bill]{cursor:pointer}
   /* Forms: full-width actions stacked on mobile */
   .form>.row{flex-direction:column;align-items:stretch}
   .form>.row .btn{width:100%}
+  /* Reports: controls stack full-width on phones (no truncated selects);
+     the two buttons share one row. */
+  .rep-controls .filter-field{flex-basis:100%}
+  .rep-controls .btn{flex:1 1 0;min-width:0;justify-content:center}
   /* Tables become compact card-lists on phones: every column visible,
      no sideways scrolling (labels come from data-label, set in app.js). */
   .table-wrap{overflow-x:visible}
