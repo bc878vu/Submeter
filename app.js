@@ -379,18 +379,9 @@ function renderDashboard() {
     statCard("Bills generated", bills.length, paid + " paid · " + pending + " pending") +
     statCard("Pending amount", fmt(pendingAmt), pending + " bill(s) outstanding") +
     statCard("Generator hours", fmtNum(genHours, 1) + " hrs", gen ? fmtNum(Number(gen.kwh), 0) + " kWh produced" : "no record this month");
-  $("dashBills").innerHTML = bills.length ? billsTable(bills, false) :
-    '<p class="empty">No bills for ' + esc(monthLabel(mk)) + ' yet.</p>';
-  var debtors = state.customers.map(function (c) { return { c: c, bal: customerBalance(c.id) }; })
-    .filter(function (x) { return x.bal > 0; }).sort(function (a, b) { return b.bal - a.bal; });
-  $("dashOutstanding").innerHTML = debtors.length ?
-    '<table class="data"><thead><tr><th>Customer</th><th>Meter</th><th class="num">Outstanding</th></tr></thead><tbody>' +
-    debtors.map(function (x) { return "<tr><td>" + esc(x.c.name) + "</td><td>" + esc(x.c.meterNo) + "</td><td class=\"num\">" + fmt(x.bal) + "</td></tr>"; }).join("") +
-    "</tbody></table>" : '<p class="empty">No outstanding balances. All clear.</p>';
-  labelTableCells();
 }
 function statCard(label, value, sub) {
-  return '<div class="stat"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + esc(sub) + '</div></div>';
+  return '<div class="stat"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : "") + '</div>';
 }
 function billsTable(bills, withActions) {
   var rows = bills.slice().sort(function (a, b) { return (b.month + (b.billNo || "")).localeCompare(a.month + (a.billNo || "")); });
@@ -704,10 +695,21 @@ function runReport() {
     rows = months2.map(function (m) { var bs = monthBills(m); var w = bs.reduce(function (s, b) { return s + Number(b.wapdaAmount); }, 0), g = bs.reduce(function (s, b) { return s + Number(b.genAmount); }, 0), e = bs.reduce(function (s, b) { return s + Number(b.electricity == null ? Number(b.wapdaAmount) + Number(b.genAmount) : b.electricity); }, 0), o = bs.reduce(function (s, b) { return s + Number(b.otherCharges); }, 0), t = bs.reduce(function (s, b) { return s + Number(b.total); }, 0), u = bs.reduce(function (s, b) { return s + Number(b.totalUnits); }, 0); return [monthLabel(m), fmtNum(w), fmtNum(g), fmtNum(e), fmtNum(o), fmtNum(t), u > 0 ? fmtNum(e / u) : "—"]; });
   }
   lastReport = { name: title.replace(/[^A-Za-z0-9]+/g, "_").toLowerCase(), headers: headers, rows: rows };
+  /* Empty state: for month-scoped reports, point at the latest month that
+     actually has bills, so an empty month never looks like missing data. */
+  var monthScoped = (kind === "customer" || kind === "wapda" || kind === "generator");
+  var monthsWithBills = Array.from(new Set(state.bills.map(function (b) { return b.month; }))).sort();
+  var latest = monthsWithBills.length ? monthsWithBills[monthsWithBills.length - 1] : null;
+  var emptyHtml = '<p class="empty">No data for this report yet.</p>';
+  if (!rows.length && monthScoped && latest && latest !== mk) {
+    emptyHtml = '<p class="empty">No data for this report in ' + esc(monthLabel(mk)) + '.</p>' +
+      '<p class="empty-hint">Tip: ' + esc(monthLabel(latest)) + ' has bills on record — try that month.</p>';
+  }
   out.innerHTML = "<h3>" + esc(title) + "</h3>" + (rows.length ?
+    '<p class="rep-meta">' + rows.length + (rows.length === 1 ? " row" : " rows") + '</p>' +
     '<table class="data"><thead><tr>' + headers.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
     rows.map(function (r) { return "<tr>" + r.map(function (cell, i) { return '<td class="' + (i > 0 && /Rs|Units|Cost|Amount|Outstanding|Total|Blended|Hours|kWh|Fuel/.test(headers[i]) ? "num" : "") + '">' + esc(cell) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>" :
-    '<p class="empty">No data for this report yet.</p>');
+    emptyHtml);
   labelTableCells();
 }
 /* NOTE: CSV export, backup and restore live in export-utils.js, loaded

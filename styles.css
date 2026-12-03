@@ -73,6 +73,15 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .stat .sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .month-pick{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#334155}
 .month-pick input[type=month]{width:auto;margin:0;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:13.5px;background:#fff;color:var(--text)}
+.month-pick input[type=month]:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+/* Stat polish: accent dot on the label (matches the card's left border),
+   subtle hover lift, empty sub rows take no space. */
+.stat{transition:box-shadow .15s ease}
+.stat:hover{box-shadow:0 2px 6px rgba(15,23,42,.12),0 6px 18px rgba(15,23,42,.07)}
+.stat .label::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--navy);margin-right:5px;vertical-align:1px}
+.stat:nth-child(4n+2) .label::before{background:var(--accent)}
+.stat:nth-child(4n+3) .label::before{background:var(--amber)}
+.stat:nth-child(4n+4) .label::before{background:var(--green)}
 
 /* Forms */
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
@@ -118,6 +127,16 @@ table.data td.num,table.data th.num{text-align:right;font-variant-numeric:tabula
 table.data tbody tr:nth-child(even) td{background:#f8fafc}
 table.data tbody tr:hover td{background:#eff6ff}
 .empty{color:var(--muted);padding:14px;text-align:center}
+
+/* Reports: compact filter bar — controls bottom-aligned with their inputs,
+   result title in navy with a row-count meta line. */
+.rep-controls{align-items:flex-end}
+.rep-controls label{flex:1 1 150px;min-width:0}
+.rep-controls label .input{width:100%}
+.rep-controls .btn{flex:none}
+#repOut h3{color:var(--navy);font-size:15px;margin:0 0 2px}
+.rep-meta{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.empty-hint{color:var(--muted);font-size:13px;text-align:center;padding:0 14px 14px;margin:-6px 0 0}
 
 /* Modal + bill sheet */
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:50}
