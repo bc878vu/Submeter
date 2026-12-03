@@ -456,10 +456,11 @@ function renderDashboard() {
   else {
     var max = Math.max.apply(null, tr.map(function (t) { return t.total; }));
     tx.innerHTML = '<div class="card trend-card"><h3>Monthly cost trend</h3><div class="trend-bars">' +
-      tr.map(function (t) {
+      tr.map(function (t, i) {
         var h = max > 0 ? Math.max(6, Math.round(t.total / max * 100)) : 0;
-        return '<div class="trend-col"><span class="trend-val">' + fmtRs0(t.total) + '</span>' +
-          '<div class="trend-track"><div class="trend-bar" style="height:' + h + '%"></div></div>' +
+        var ci = "c" + (i % 6);
+        return '<div class="trend-col"><span class="trend-val ' + ci + '">' + fmtRs0(t.total) + '</span>' +
+          '<div class="trend-track"><div class="trend-bar ' + ci + '" style="height:' + h + '%"></div></div>' +
           '<span class="trend-lab">' + esc(shortMonthLabel(t.month)) + '</span>' +
           '<span class="trend-units">' + fmtNum(t.units, 0) + ' units</span></div>';
       }).join("") + "</div></div>";

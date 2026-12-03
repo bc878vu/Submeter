@@ -110,14 +110,28 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .bill-item + .bill-item{border-top:1px solid var(--line)}
 .bill-actions{display:flex;gap:6px;flex-wrap:wrap;padding:0 2px 10px}
 .bill-paid{font-size:12px;color:var(--muted)}
-/* Dashboard monthly cost trend chart (pure CSS bars, no library). */
+/* Dashboard monthly cost trend chart (pure CSS bars, no library).
+   Colourful: each month gets its own gradient colour (rotating palette),
+   the value label matches its bar, and the card has a soft warm-to-cool tint. */
+.trend-card{background:linear-gradient(160deg,#ffffff 0%,#fffbeb 55%,#eff6ff 100%)}
 .trend-card h3{margin-bottom:10px}
 .trend-bars{display:flex;gap:8px;align-items:stretch}
 .trend-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px}
 .trend-val{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .trend-track{height:90px;width:100%;display:flex;align-items:flex-end;justify-content:center}
-.trend-bar{width:70%;max-width:44px;border-radius:6px 6px 0 0;background:var(--navy)}
-.trend-col:last-child .trend-bar{background:var(--amber)}
+.trend-bar{width:70%;max-width:44px;border-radius:6px 6px 0 0}
+.trend-bar.c0,.trend-val.c0{color:#2563eb}
+.trend-bar.c0{background:linear-gradient(180deg,#3b82f6,#1d4ed8)}
+.trend-bar.c1,.trend-val.c1{color:#0d9488}
+.trend-bar.c1{background:linear-gradient(180deg,#2dd4bf,#0f766e)}
+.trend-bar.c2,.trend-val.c2{color:#d97706}
+.trend-bar.c2{background:linear-gradient(180deg,#f59e0b,#b45309)}
+.trend-bar.c3,.trend-val.c3{color:#16a34a}
+.trend-bar.c3{background:linear-gradient(180deg,#4ade80,#15803d)}
+.trend-bar.c4,.trend-val.c4{color:#7c3aed}
+.trend-bar.c4{background:linear-gradient(180deg,#a78bfa,#6d28d9)}
+.trend-bar.c5,.trend-val.c5{color:#e11d48}
+.trend-bar.c5{background:linear-gradient(180deg,#fb7185,#be123c)}
 .trend-lab{font-size:11px;font-weight:600}
 .trend-units{font-size:10.5px;color:var(--muted);white-space:nowrap}
 /* Skeleton shimmer: shown on the Dashboard only while the first cloud sync

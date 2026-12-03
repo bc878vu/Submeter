@@ -8,7 +8,7 @@
      deploy reaches the user as soon as they are online.
    - Other same-origin shell files use stale-while-revalidate.
    Bump CACHE_VERSION on every shell change so old caches are dropped. */
-var CACHE_VERSION = "submeter-v14";
+var CACHE_VERSION = "submeter-v15";
 var SHELL = [
   "/",
   "/index.html",
