@@ -342,6 +342,18 @@ function showTab(name) {
   if (name === "generator") renderGenerator();
   if (name === "bills") renderBills();
   if (name === "reports") runReport();
+  window.scrollTo(0, 0);
+}
+/* Card-list labels on phones: copy each thead heading onto its cells as
+   data-label, so the CSS card view can show "Label: value" with no sideways
+   scrolling. Pure markup annotation — no data or logic change. */
+function labelTableCells() {
+  document.querySelectorAll("table.data").forEach(function (t) {
+    var heads = Array.from(t.querySelectorAll("thead th")).map(function (h) { return h.textContent.trim(); });
+    t.querySelectorAll("tbody tr").forEach(function (tr) {
+      Array.from(tr.children).forEach(function (td, i) { td.setAttribute("data-label", heads[i] || ""); });
+    });
+  });
 }
 function statusBadge(s) {
   if (s === "paid") return '<span class="badge green">Paid</span>';
@@ -375,6 +387,7 @@ function renderDashboard() {
     '<table class="data"><thead><tr><th>Customer</th><th>Meter</th><th class="num">Outstanding</th></tr></thead><tbody>' +
     debtors.map(function (x) { return "<tr><td>" + esc(x.c.name) + "</td><td>" + esc(x.c.meterNo) + "</td><td class=\"num\">" + fmt(x.bal) + "</td></tr>"; }).join("") +
     "</tbody></table>" : '<p class="empty">No outstanding balances. All clear.</p>';
+  labelTableCells();
 }
 function statCard(label, value, sub) {
   return '<div class="stat"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + esc(sub) + '</div></div>';
@@ -387,7 +400,7 @@ function billsTable(bills, withActions) {
       var c = customerById(b.customerId);
       return "<tr><td>" + esc(b.billNo) + (b.estimated ? ' <span class="badge grey">Est.</span>' : "") + "</td><td>" + esc(monthLabel(b.month)) + "</td><td>" + esc(c ? c.name : "?") + "</td>" +
         '<td class="num">' + fmtNum(b.totalUnits, 2) + '</td><td class="num">' + fmt(b.total) + '</td><td class="num">' + fmt(b.amountPaid) + '</td><td>' + statusBadge(b.status) + "</td>" +
-        (withActions ? '<td><button class="btn small" data-view-bill="' + b.id + '" type="button">View</button> ' +
+        (withActions ? '<td class="actions"><button class="btn small" data-view-bill="' + b.id + '" type="button">View</button> ' +
           '<button class="btn small" data-edit-bill="' + b.id + '" type="button">Edit</button> ' +
           (b.status !== "paid" ? '<button class="btn small" data-pay-bill="' + b.id + '" type="button">Pay</button> ' : "") +
           '<button class="btn small danger" data-del-bill="' + b.id + '" type="button">Delete</button></td>' : "") + "</tr>";
@@ -405,10 +418,11 @@ function renderCustomers() {
     list.map(function (c) {
       return "<tr><td>" + esc(c.name) + "</td><td>" + esc(c.company || "—") + "</td><td>" + esc(c.contact || "—") + "</td><td>" + esc(c.meterNo) + "</td><td>" + esc(c.installDate || "—") + "</td>" +
         '<td class="num">' + (c.customRate != null ? fmt(c.customRate) + "/unit" : "—") + '</td><td class="num">' + fmt(customerBalance(c.id)) + "</td>" +
-        '<td><button class="btn small" data-edit-cust="' + c.id + '" type="button">Edit</button> <button class="btn small danger" data-del-cust="' + c.id + '" type="button">Delete</button></td></tr>';
+        '<td class="actions"><button class="btn small" data-edit-cust="' + c.id + '" type="button">Edit</button> <button class="btn small danger" data-del-cust="' + c.id + '" type="button">Delete</button></td></tr>';
     }).join("") + "</tbody></table>" :
     '<p class="empty">No customers yet. Add your first customer above.</p>';
   fillCustomerSelects();
+  labelTableCells();
 }
 function fillCustomerSelects() {
   var opts = state.customers.slice().sort(function (a, b) { return a.name.localeCompare(b.name); })
@@ -432,9 +446,10 @@ function renderWapda() {
       var cust = customerById(w.customerId);
       return "<tr><td>" + esc(monthLabel(w.month)) + (w.estimated ? ' <span class="badge grey">Est.</span>' : "") + "</td><td>" + esc(cust ? cust.name : "?") + "</td>" +
         '<td class="num">' + fmtNum(w.prevReading) + '</td><td class="num">' + fmtNum(w.currReading) + '</td><td class="num">' + fmtNum(c.units) + '</td><td class="num">' + fmt(w.rate) + '</td><td class="num">' + fmt(c.cost) + '</td><td class="num">' + (c.dailyAvg != null ? fmtNum(c.dailyAvg) + "/day" : "—") + '</td><td class="num">' + (c.nextEstimate != null ? fmtNum(c.nextEstimate) : "—") + "</td>" +
-        '<td><button class="btn small" data-edit-wapda="' + w.id + '" type="button">Edit</button> <button class="btn small danger" data-del-wapda="' + w.id + '" type="button">Delete</button></td></tr>';
+        '<td class="actions"><button class="btn small" data-edit-wapda="' + w.id + '" type="button">Edit</button> <button class="btn small danger" data-del-wapda="' + w.id + '" type="button">Delete</button></td></tr>';
     }).join("") + "</tbody></table>" :
     '<p class="empty">No WAPDA records yet.</p>';
+  labelTableCells();
 }
 
 /* ---- Generator ---- */
@@ -445,9 +460,10 @@ function renderGenerator() {
     list.map(function (g) {
       var cpu = generatorCostPerUnit(g.dieselCost, g.kwh);
       return "<tr><td>" + esc(monthLabel(g.month)) + '</td><td class="num">' + fmtNum(g.hours, 1) + '</td><td class="num">' + fmtNum(g.kwh, 0) + '</td><td class="num">' + (g.fuelLiters != null ? fmtNum(g.fuelLiters, 0) : "—") + '</td><td class="num">' + fmt(g.dieselCost) + '</td><td class="num">' + fmt(cpu) + "</td><td>" + esc(g.note || "—") + "</td>" +
-        '<td><button class="btn small" data-edit-gen="' + g.id + '" type="button">Edit</button> <button class="btn small danger" data-del-gen="' + g.id + '" type="button">Delete</button></td></tr>';
+        '<td class="actions"><button class="btn small" data-edit-gen="' + g.id + '" type="button">Edit</button> <button class="btn small danger" data-del-gen="' + g.id + '" type="button">Delete</button></td></tr>';
     }).join("") + "</tbody></table>" :
     '<p class="empty">No generator records yet. Add one per month.</p>';
+  labelTableCells();
 }
 
 /* ---- Bills ---- */
@@ -455,6 +471,7 @@ function renderBills() {
   var fm = $("billFilterMonth").value, fc = $("billFilterCustomer").value;
   var list = state.bills.filter(function (b) { return (!fm || b.month === fm) && (!fc || b.customerId === fc); });
   $("billList").innerHTML = list.length ? billsTable(list, true) : '<p class="empty">No bills yet. Create your first dynamic bill above.</p>';
+  labelTableCells();
 }
 
 /* ================= BILL FORM LIVE CALCULATION ================= */
@@ -643,6 +660,7 @@ function runReport() {
     '<table class="data"><thead><tr>' + headers.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
     rows.map(function (r) { return "<tr>" + r.map(function (cell, i) { return '<td class="' + (i > 0 && /Rs|Units|Cost|Amount|Outstanding|Total|Blended|Hours|kWh|Fuel/.test(headers[i]) ? "num" : "") + '">' + esc(cell) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>" :
     '<p class="empty">No data for this report yet.</p>');
+  labelTableCells();
 }
 /* NOTE: CSV export, backup and restore live in export-utils.js, loaded
    lazily on first use (see loadExportUtils) — not in the initial bundle. */
@@ -701,6 +719,8 @@ if (typeof document !== "undefined") {
     }
     var cm = currentMonthKey();
     ["dashMonth", "repMonth"].forEach(function (id) { $(id).value = cm; });
+    /* Dashboard month had no change listener (stale numbers until tab switch) — fixed. */
+    $("dashMonth").addEventListener("change", renderDashboard);
     $("wapdaFilterMonth").value = ""; $("billFilterMonth").value = "";
 
     /* Tabs */

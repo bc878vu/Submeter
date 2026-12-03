@@ -17,9 +17,9 @@ h1{font-size:19px;margin:0} h2{font-size:18px;margin:0} h3{font-size:16px;margin
 p{margin:0 0 10px} code{background:#e2e8f0;padding:1px 5px;border-radius:4px;font-size:13px}
 
 /* Header navbar — sticky, compact, professional */
-.topbar{position:sticky;top:0;z-index:60;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:16px;box-shadow:0 2px 12px rgba(15,23,42,.22)}
-.brand{display:flex;gap:12px;align-items:center;min-width:0}
-.brand-mark{width:44px;height:44px;border-radius:10px;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;letter-spacing:.5px;flex:none}
+.topbar{position:sticky;top:0;z-index:60;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 2px 12px rgba(15,23,42,.22)}
+.brand{display:flex;gap:10px;align-items:center;min-width:0}
+.brand-mark{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;letter-spacing:.5px;flex:none}
 .brand h1{white-space:nowrap}
 .brand p{margin:0;color:#cbd5e1;font-size:13px;white-space:nowrap}
 /* Connection status: one small dot, green = connected, amber = local mode */
@@ -35,56 +35,59 @@ p{margin:0 0 10px} code{background:#e2e8f0;padding:1px 5px;border-radius:4px;fon
 .badge.red{background:var(--red-soft);color:var(--red)}
 .badge.green{background:var(--green-soft);color:var(--green)}
 
-/* Banner + tabs (segmented control, sticky under the navbar) */
-.banner{margin:14px 20px 0;padding:12px 16px;border-radius:var(--radius);font-size:14px}
+/* Banner */
+.banner{margin:12px 16px 0;padding:12px 16px;border-radius:var(--radius);font-size:14px}
 .banner.warn{background:#fffbeb;border:1px solid #fde68a;color:#78350f}
-.tabs{position:sticky;top:64px;z-index:50;display:flex;gap:4px;padding:4px;margin:10px 20px 0;background:#e2e8f0;border-radius:12px;overflow-x:auto;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tab{flex:1 0 auto;border:none;background:transparent;color:var(--text);padding:8px 12px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
-.tab:hover{background:#cbd5e1}
-.tab.active{background:var(--navy);color:#fff;box-shadow:0 1px 4px rgba(27,54,93,.4)}
 
-/* Layout */
-main{padding:14px 20px 28px;max-width:1180px;margin:0 auto}
+/* Bottom tab bar (Easy Khata pattern): fixed, thumb-friendly, all 6 sections
+   always visible — nothing cut off, nothing to scroll sideways. */
+.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 12px rgba(15,23,42,.08)}
+.nav-btn{flex:1 1 0;min-width:0;border:0;background:none;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;padding:4px 0;font-family:inherit}
+.nav-btn .nav-ico{width:22px;height:22px;flex:none}
+.nav-btn span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.nav-btn.active{color:var(--navy)}
+
+/* Layout (bottom padding clears the fixed tab bar) */
+main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .tabpane{display:none}.tabpane.active{display:block}
-.tabpane>.row.between{margin-bottom:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+.tabpane>.row.between{margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px;margin-bottom:10px}
 .card h3{font-size:15px;color:var(--navy)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .between{justify-content:space-between}
-.hint{color:#334155;font-size:13.5px;background:#eff6ff;border:1px solid #dbeafe;border-radius:8px;padding:10px 12px}
+.hint{color:#334155;font-size:13.5px;background:#eff6ff;border:1px solid #dbeafe;border-radius:8px;padding:8px 10px}
 .msg{font-size:13.5px;min-height:1em;margin:8px 0 0}
 .msg.err{color:var(--red)} .msg.ok{color:var(--green)}
-.footer{text-align:center;color:var(--muted);font-size:13px;padding:18px;background:#fff;border-top:1px solid var(--line)}
+.footer{text-align:center;color:var(--muted);font-size:13px;padding:18px 18px calc(18px + 64px);background:#fff;border-top:1px solid var(--line)}
 .footer-actions{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
 
 /* Dashboard cards */
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
-.stat{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--navy);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--navy);border-radius:var(--radius);box-shadow:var(--shadow);padding:10px 12px;min-width:0}
 .stat:nth-child(4n+2){border-left-color:var(--accent)}
 .stat:nth-child(4n+3){border-left-color:var(--amber)}
 .stat:nth-child(4n+4){border-left-color:var(--green)}
-.stat .label{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
-.stat .value{font-size:22px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
-.stat .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.stat .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .value{font-size:20px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .month-pick{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#334155}
 .month-pick input[type=month]{width:auto;margin:0;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:13.5px;background:#fff;color:var(--text)}
 
 /* Forms */
-.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .form-grid .span2{grid-column:1/-1}
 .form-grid label{font-size:13px}
-label{font-size:13.5px;font-weight:600;color:#334155;display:block}
+label{font-size:13.5px;font-weight:600;color:#334155;display:block;min-width:0}
 label.check{display:flex;gap:8px;align-items:center;font-weight:600}
 input[type=checkbox]{accent-color:var(--navy);width:16px;height:16px;flex:none}
-.input{width:100%;margin-top:4px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14.5px;font-family:inherit;background:#fff;color:var(--text);transition:border-color .15s,box-shadow .15s}
+.input{width:100%;margin-top:4px;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:14.5px;font-family:inherit;background:#fff;color:var(--text);transition:border-color .15s,box-shadow .15s;min-width:0}
 .input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(14,116,144,.15)}
 textarea.input{resize:vertical}
 select.input{appearance:auto}
 .card.form h3{margin-bottom:12px}
 .card.form>.row{margin-top:14px}
-.btn{border:1px solid var(--line);background:#fff;color:var(--text);padding:10px 16px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;box-shadow:var(--shadow-sm);transition:background .15s,border-color .15s,box-shadow .15s,transform .05s}
+.btn{border:1px solid var(--line);background:#fff;color:var(--text);padding:9px 14px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;box-shadow:var(--shadow-sm);transition:background .15s,border-color .15s,box-shadow .15s,transform .05s}
 .btn:hover{border-color:var(--navy)}
 .btn:active{transform:translateY(1px)}
 .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:0 1px 3px rgba(27,54,93,.35)}
@@ -96,7 +99,7 @@ select.input{appearance:auto}
 .btn.danger:hover{background:var(--red-soft)}
 .btn.small{padding:7px 12px;font-size:13px}
 .file-btn{cursor:pointer}
-.calc{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:12px;margin:12px 0;font-size:14px}
+.calc{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:10px;margin:10px 0;font-size:14px}
 .calc:empty{display:none}
 .calc table{width:100%;border-collapse:collapse}
 .calc td{padding:3px 0}
@@ -106,7 +109,7 @@ select.input{appearance:auto}
 .card>.row>label{display:inline-flex;align-items:center;gap:8px}
 .card>.row>label .input{width:auto;margin-top:0}
 
-/* Tables */
+/* Tables (desktop: real table, sticky header) */
 .table-wrap{overflow-x:auto}
 table.data{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
 table.data th,table.data td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
@@ -140,32 +143,54 @@ table.data tbody tr:hover td{background:#eff6ff}
 .bill-note{font-size:12px;color:#64748b;margin-top:10px}
 
 @media (min-width:761px){
-  /* Sticky table header on desktop (tables are short on phones, no inner scroll needed there) */
+  /* Sticky table header on desktop (top = navbar height) */
   .table-wrap{overflow-x:visible}
-  table.data thead th{position:sticky;top:120px;z-index:2;background:#f1f5f9;box-shadow:0 1px 0 var(--line)}
+  table.data thead th{position:sticky;top:56px;z-index:2;background:#f1f5f9;box-shadow:0 1px 0 var(--line)}
+  /* Centered floating tab bar on desktop (Easy Khata pattern) */
+  .bottomnav{left:50%;right:auto;transform:translateX(-50%);width:100%;max-width:720px;border:1px solid var(--line);border-bottom:none;border-radius:14px 14px 0 0}
 }
 
 @media (max-width:760px){
   .grid2{grid-template-columns:1fr}
-  .topbar{padding:10px 14px}
-  main{padding:12px 12px 24px}
-  .tabs{margin:10px 12px 0;top:64px}
+  .topbar{padding:8px 12px}
+  main{padding:12px 12px calc(20px + 64px)}
   .banner{margin:12px 12px 0}
   .bill-sheet{padding:18px 14px}
   .bill-meta{grid-template-columns:1fr}
   .bill-meta .r{text-align:left}
   /* Dashboard: 2-col compact stat grid on phones */
-  .cards{grid-template-columns:1fr 1fr;gap:10px}
-  .stat{padding:10px 12px}
-  .stat .value{font-size:20px}
+  .cards{grid-template-columns:1fr 1fr;gap:8px}
+  .stat{padding:9px 10px}
+  .stat .value{font-size:18px}
+  .stat .label{font-size:10.5px}
   /* Forms: full-width actions stacked on mobile */
   .form>.row{flex-direction:column;align-items:stretch}
   .form>.row .btn{width:100%}
+  /* Tables become compact card-lists on phones: every column visible,
+     no sideways scrolling (labels come from data-label, set in app.js). */
+  .table-wrap{overflow-x:visible}
+  table.data{min-width:0;border-collapse:separate;border-spacing:0}
+  table.data thead{display:none}
+  table.data,table.data tbody,table.data tr,table.data td{display:block;width:100%}
+  table.data tr{border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:8px;padding:4px 12px;box-shadow:var(--shadow-sm)}
+  table.data tbody tr:nth-child(even) td,table.data tbody tr:hover td{background:transparent}
+  table.data td{display:flex;align-items:center;justify-content:space-between;gap:12px;border:none;border-bottom:1px solid #f1f5f9;padding:6px 0;white-space:normal;text-align:right;min-width:0}
+  table.data td:last-child{border-bottom:none}
+  table.data td::before{content:attr(data-label);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);text-align:left;flex:none}
+  table.data td.actions{flex-wrap:wrap;justify-content:flex-end}
+  table.data td.actions::before{margin-right:auto}
+  table.data td.actions .btn{margin:0}
+  .modal{padding:16px 10px}
+  .modal-box{padding:14px}
 }
 
 @media (max-width:380px){
   h1{font-size:17px}
   .brand-mark{width:38px;height:38px;font-size:16px}
+  .stat .value{font-size:16px}
+  .stat .label{font-size:10px}
+  .nav-btn{font-size:10px}
+  .nav-btn .nav-ico{width:20px;height:20px}
 }
 
 /* ============ PRINT: A4 bill only ============ */
@@ -177,5 +202,5 @@ table.data tbody tr:hover td{background:#eff6ff}
   #billPrint{position:absolute;inset:0;border:none;border-radius:0;padding:0}
   .modal{position:static;background:none;padding:0;overflow:visible;display:block}
   .modal-box{box-shadow:none;max-width:none;padding:0}
-  .modal-actions,.topbar,.tabs,main,.footer,.banner{display:none!important}
+  .modal-actions,.topbar,.bottomnav,main,.footer,.banner{display:none!important}
 }

@@ -37,14 +37,6 @@
   Until then all data is stored locally in this browser only.
 </div>
 
-<nav class="tabs" id="tabs" role="tablist">
-  <button data-tab="dashboard" class="tab active" role="tab">Dashboard</button>
-  <button data-tab="customers" class="tab" role="tab">Customers</button>
-  <button data-tab="wapda" class="tab" role="tab">WAPDA Records</button>
-  <button data-tab="generator" class="tab" role="tab">Generator</button>
-  <button data-tab="bills" class="tab" role="tab">Bills</button>
-  <button data-tab="reports" class="tab" role="tab">Reports</button>
-</nav>
 
 <main>
   <!-- ============ DASHBOARD ============ -->
@@ -271,6 +263,18 @@
     <input type="file" id="restoreFile" accept="application/json,.json" hidden>
   </div>
 </footer>
+
+<!-- Bottom tab bar (Easy Khata pattern): fixed, thumb-friendly, all 6 sections
+     always visible — no horizontal scrolling, nothing cut off. Keeps id="tabs",
+     class="tab" and data-tab so the existing click handler works unchanged. -->
+<nav class="bottomnav" id="tabs" role="tablist" aria-label="Sections">
+  <button data-tab="dashboard" class="tab nav-btn active" role="tab" type="button"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></svg><span>Home</span></button>
+  <button data-tab="customers" class="tab nav-btn" role="tab" type="button"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.6 3-5.5 6-5.5s5.2 1.9 6 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M15.8 14.7c2.9.3 4.7 1.9 5.2 4.3"/></svg><span>Customers</span></button>
+  <button data-tab="wapda" class="tab nav-btn" role="tab" type="button"><svg class="nav-ico" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M13 2.5 5 13.5h5.5L9.5 21.5 19 10.5h-5.5L13 2.5z"/></svg><span>WAPDA</span></button>
+  <button data-tab="generator" class="tab nav-btn" role="tab" type="button"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4.2-5.2"/><path d="M3 19h18"/></svg><span>Generator</span></button>
+  <button data-tab="bills" class="tab nav-btn" role="tab" type="button"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4L10 21l-2-1.4L6 21z"/><path d="M9 8h6M9 12h6"/></svg><span>Bills</span></button>
+  <button data-tab="reports" class="tab nav-btn" role="tab" type="button"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8.5 16v-4.5M12.5 16V7.5M16.5 16v-2.5"/></svg><span>Reports</span></button>
+</nav>
 
 <script defer src="app.js"></script>
 </body>
