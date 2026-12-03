@@ -235,6 +235,19 @@
       </div>
     </div>
     <div id="repOut" class="table-wrap card"></div>
+
+    <!-- Data & App: the only place for Install / Backup / Restore.
+         These buttons live on the Reports tab only — no other tab shows them. -->
+    <div class="card data-app">
+      <h3>Data &amp; App</h3>
+      <p class="data-app-caption">Future Fashion Pvt Ltd &middot; Sub-Meter Electricity Billing &middot; All amounts in PKR</p>
+      <div class="footer-actions">
+        <button class="btn install small" id="installBtn" type="button" hidden>Install App</button>
+        <button class="btn ghost small" id="backupBtn" type="button">Backup (JSON)</button>
+        <label class="btn ghost small file-btn" for="restoreFile">Restore (JSON)</label>
+        <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -252,16 +265,6 @@
     <div id="billPrint" class="bill-sheet"></div>
   </div>
 </div>
-
-<footer class="footer">
-  <p>Future Fashion Pvt Ltd &middot; Sub-Meter Electricity Billing &middot; All amounts in PKR</p>
-  <div class="footer-actions">
-    <button class="btn install small" id="installBtn" type="button" hidden>Install App</button>
-    <button class="btn ghost small" id="backupBtn" type="button">Backup (JSON)</button>
-    <label class="btn ghost small file-btn" for="restoreFile">Restore (JSON)</label>
-    <input type="file" id="restoreFile" accept="application/json,.json" hidden>
-  </div>
-</footer>
 
 <!-- Bottom tab bar (Easy Khata pattern): fixed, thumb-friendly, all 6 sections
      always visible — no horizontal scrolling, nothing cut off. Keeps id="tabs",

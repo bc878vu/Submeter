@@ -438,7 +438,7 @@ function renderWapda() {
     list.map(function (w) {
       var c = computeWapda(w.prevReading, w.currReading, w.rate, w.installDate, w.readingDate);
       var cust = customerById(w.customerId);
-      return "<tr><td>" + esc(monthLabel(w.month)) + (w.estimated ? ' <span class="badge grey">Est.</span>' : "") + "</td><td>" + esc(cust ? cust.name : "?") + "</td>" +
+      return "<tr><td>" + esc(monthLabel(w.month)) + (w.estimated ? ' <span class="badge grey">Est.</span>' : "") + "</td><td>" + esc(cust ? cust.name : "—") + "</td>" +
         '<td class="num">' + fmtNum(w.prevReading) + '</td><td class="num">' + fmtNum(w.currReading) + '</td><td class="num">' + fmtNum(c.units) + '</td><td class="num">' + fmt(w.rate) + '</td><td class="num">' + fmt(c.cost) + '</td><td class="num">' + (c.dailyAvg != null ? fmtNum(c.dailyAvg) + "/day" : "—") + '</td><td class="num">' + (c.nextEstimate != null ? fmtNum(c.nextEstimate) : "—") + "</td>" +
         '<td class="actions"><button class="btn small" data-edit-wapda="' + w.id + '" type="button">Edit</button> <button class="btn small danger" data-del-wapda="' + w.id + '" type="button">Delete</button></td></tr>';
     }).join("") + "</tbody></table>" :

@@ -19,9 +19,10 @@ p{margin:0 0 10px} code{background:#e2e8f0;padding:1px 5px;border-radius:4px;fon
 /* Header navbar — sticky, compact, professional */
 .topbar{position:sticky;top:0;z-index:60;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 2px 12px rgba(15,23,42,.22)}
 .brand{display:flex;gap:10px;align-items:center;min-width:0}
+.brand>div{min-width:0}
 .brand-mark{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;letter-spacing:.5px;flex:none}
-.brand h1{white-space:nowrap}
-.brand p{margin:0;color:#cbd5e1;font-size:13px;white-space:nowrap}
+.brand h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{margin:0;color:#cbd5e1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Connection status: one small dot, green = connected, amber = local mode */
 .conn-dot{width:12px;height:12px;border-radius:50%;flex:none}
 .conn-dot.ok{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.28)}
@@ -59,8 +60,13 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .hint{color:#334155;font-size:13.5px;background:#eff6ff;border:1px solid #dbeafe;border-radius:8px;padding:8px 10px}
 .msg{font-size:13.5px;min-height:1em;margin:8px 0 0}
 .msg.err{color:var(--red)} .msg.ok{color:var(--green)}
-.footer{text-align:center;color:var(--muted);font-size:13px;padding:18px 18px calc(18px + 64px);background:#fff;border-top:1px solid var(--line)}
 .footer-actions{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+/* Data & App card (Reports tab only): the single home of Install / Backup /
+   Restore plus the branding line. */
+.data-app{margin-top:4px}
+.data-app h3{margin-bottom:4px}
+.data-app-caption{color:var(--muted);font-size:12.5px;text-align:center;margin:0 0 2px}
+.data-app .footer-actions{margin-top:8px}
 
 /* Dashboard cards */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}
@@ -178,6 +184,7 @@ table.data tbody tr:hover td{background:#eff6ff}
   .grid2{grid-template-columns:1fr}
   .topbar{padding:8px 12px}
   main{padding:12px 12px calc(20px + 64px)}
+  .card{padding:10px}
   .banner{margin:12px 12px 0}
   .bill-sheet{padding:18px 14px}
   .bill-meta{grid-template-columns:1fr}
@@ -226,5 +233,5 @@ table.data tbody tr:hover td{background:#eff6ff}
   #billPrint{position:absolute;inset:0;border:none;border-radius:0;padding:0}
   .modal{position:static;background:none;padding:0;overflow:visible;display:block}
   .modal-box{box-shadow:none;max-width:none;padding:0}
-  .modal-actions,.topbar,.bottomnav,main,.footer,.banner{display:none!important}
+  .modal-actions,.topbar,.bottomnav,main,.banner{display:none!important}
 }
