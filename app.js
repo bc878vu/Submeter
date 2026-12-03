@@ -452,19 +452,25 @@ function renderDashboard() {
 function statCard(label, value, sub) {
   return '<div class="stat"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : "") + '</div>';
 }
-function billsTable(bills, withActions) {
+/* Bills list: clean two-line rows (bill no. + customer · month · units on the
+   left, total + paid-when-any + status on the right) with a compact actions
+   row. Tapping a row opens the bill. Paid is shown only when > 0. */
+function billsList(bills) {
   var rows = bills.slice().sort(function (a, b) { return (b.month + (b.billNo || "")).localeCompare(a.month + (a.billNo || "")); });
-  return '<table class="data"><thead><tr><th>Bill No.</th><th>Month</th><th>Customer</th><th class="num">Units</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th>' +
-    (withActions ? "<th>Actions</th>" : "") + '</tr></thead><tbody>' +
-    rows.map(function (b) {
-      var c = customerById(b.customerId);
-      return "<tr><td>" + esc(b.billNo) + (b.estimated ? ' <span class="badge grey">Est.</span>' : "") + "</td><td>" + esc(monthLabel(b.month)) + "</td><td>" + esc(c ? c.name : "?") + "</td>" +
-        '<td class="num">' + fmtNum(b.totalUnits, 2) + '</td><td class="num">' + fmt(b.total) + '</td><td class="num">' + fmt(b.amountPaid) + '</td><td>' + statusBadge(b.status) + "</td>" +
-        (withActions ? '<td class="actions"><button class="btn small" data-view-bill="' + b.id + '" type="button">View</button> ' +
-          '<button class="btn small" data-edit-bill="' + b.id + '" type="button">Edit</button> ' +
-          (b.status !== "paid" ? '<button class="btn small" data-pay-bill="' + b.id + '" type="button">Pay</button> ' : "") +
-          '<button class="btn small danger" data-del-bill="' + b.id + '" type="button">Delete</button></td>' : "") + "</tr>";
-    }).join("") + "</tbody></table>";
+  return '<div class="bill-list">' + rows.map(function (b) {
+    var c = customerById(b.customerId);
+    var paid = Number(b.amountPaid) || 0;
+    return '<div class="bill-item"><div class="bill-row" data-view-bill="' + b.id + '">' +
+      '<div class="bill-main"><span class="bill-no">' + esc(b.billNo) + '</span>' + (b.estimated ? ' <span class="badge grey">Est.</span>' : "") +
+      '<div class="bill-sub">' + esc(c ? c.name : "—") + ' · ' + esc(monthLabel(b.month)) + ' · ' + fmtNum(b.totalUnits, 2) + ' units</div></div>' +
+      '<div class="bill-side"><span class="bill-amt">' + fmt(b.total) + '</span>' +
+      (paid > 0 ? '<span class="bill-paid">Paid ' + fmt(paid) + '</span>' : "") +
+      statusBadge(b.status) + '</div></div>' +
+      '<div class="bill-actions"><button class="btn small" data-view-bill="' + b.id + '" type="button">View</button> ' +
+      '<button class="btn small" data-edit-bill="' + b.id + '" type="button">Edit</button> ' +
+      (b.status !== "paid" ? '<button class="btn small" data-pay-bill="' + b.id + '" type="button">Pay</button> ' : "") +
+      '<button class="btn small danger" data-del-bill="' + b.id + '" type="button">Delete</button></div></div>';
+  }).join("") + "</div>";
 }
 
 /* ---- Customers ---- */
@@ -530,7 +536,7 @@ function renderGenerator() {
 function renderBills() {
   var fm = $("billFilterMonth").value, fc = $("billFilterCustomer").value;
   var list = state.bills.filter(function (b) { return (!fm || b.month === fm) && (!fc || b.customerId === fc); });
-  $("billList").innerHTML = list.length ? billsTable(list, true) : '<p class="empty">No bills yet. Create your first dynamic bill above.</p>';
+  $("billList").innerHTML = list.length ? billsList(list) : '<p class="empty">No bills yet. Create your first dynamic bill above.</p>';
   labelTableCells();
 }
 

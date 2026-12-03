@@ -188,12 +188,10 @@
       <p class="msg" id="billMsg"></p>
     </form>
 
-    <div class="card">
-      <div class="row">
-        <label>Filter by month <input type="month" id="billFilterMonth" class="input"></label>
-        <label>Filter by customer <select id="billFilterCustomer" class="input"><option value="">All customers</option></select></label>
-        <button class="btn ghost" id="billClearFilter" type="button">Show all</button>
-      </div>
+    <div class="card bill-filters">
+      <label class="filter-field"><span>Month</span><input type="month" id="billFilterMonth" class="input"></label>
+      <label class="filter-field"><span>Customer</span><select id="billFilterCustomer" class="input"><option value="">All customers</option></select></label>
+      <button class="btn ghost" id="billClearFilter" type="button">Show all</button>
     </div>
     <div id="billList" class="table-wrap card"></div>
 

@@ -103,6 +103,13 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .bill-sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bill-side{text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .bill-amt{font-weight:700;font-variant-numeric:tabular-nums}
+/* Bills tab: compact filter bar (short labels, one row) and per-bill actions. */
+.bill-filters{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.filter-field{display:flex;flex-direction:column;gap:3px;flex:1 1 140px;min-width:0;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.filter-field .input{width:100%}
+.bill-item + .bill-item{border-top:1px solid var(--line)}
+.bill-actions{display:flex;gap:6px;flex-wrap:wrap;padding:0 2px 10px}
+.bill-paid{font-size:12px;color:var(--muted)}
 /* Skeleton shimmer: shown on the Dashboard only while the first cloud sync
    runs and local storage has nothing to show yet. */
 .stat.skel{pointer-events:none}
