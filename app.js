@@ -140,8 +140,8 @@ var TABLE_MAP = {
     fromRow: function (r) { return { id: r.id, customerId: r.customer_id, month: r.month, prevReading: Number(r.prev_reading), currReading: Number(r.curr_reading), rate: Number(r.rate), installDate: r.install_date || "", readingDate: r.reading_date || "", estimated: !!r.estimated }; } },
   generator: { table: "generator_records", toRow: function (g) { return { id: g.id, month: g.month, hours: g.hours, kwh: g.kwh, fuel_liters: g.fuelLiters != null ? g.fuelLiters : null, diesel_cost: g.dieselCost, note: g.note || null }; },
     fromRow: function (r) { return { id: r.id, month: r.month, hours: Number(r.hours), kwh: Number(r.kwh), fuelLiters: r.fuel_liters != null ? Number(r.fuel_liters) : null, dieselCost: Number(r.diesel_cost), note: r.note || "" }; } },
-  bills: { table: "bills", toRow: function (b) { return { id: b.id, bill_no: b.billNo, customer_id: b.customerId, month: b.month, prev_reading: b.prevReading, curr_reading: b.currReading, total_units: b.totalUnits, wapda_units: b.wapdaUnits, gen_units: b.genUnits, gen_hours: b.genHours, wapda_rate: b.wapdaRate, gen_rate: b.genRate, wapda_amount: b.wapdaAmount, gen_amount: b.genAmount, other_charges: b.otherCharges, prev_balance: b.prevBalance, amount_paid: b.amountPaid, total: b.total, status: b.status, estimated: !!b.estimated, issue_date: b.issueDate || null, period_start: b.periodStart || null, period_end: b.periodEnd || null }; },
-    fromRow: function (r) { return { id: r.id, billNo: r.bill_no, customerId: r.customer_id, month: r.month, prevReading: Number(r.prev_reading), currReading: Number(r.curr_reading), totalUnits: Number(r.total_units), wapdaUnits: Number(r.wapda_units), genUnits: Number(r.gen_units), genHours: Number(r.gen_hours), wapdaRate: Number(r.wapda_rate), genRate: Number(r.gen_rate), wapdaAmount: Number(r.wapda_amount), genAmount: Number(r.gen_amount), otherCharges: Number(r.other_charges), prevBalance: Number(r.prev_balance), amountPaid: Number(r.amount_paid), total: Number(r.total), status: r.status, estimated: !!r.estimated, issueDate: r.issue_date || "", periodStart: r.period_start || "", periodEnd: r.period_end || "" }; } },
+  bills: { table: "bills", toRow: function (b) { return { id: b.id, bill_no: b.billNo, customer_id: b.customerId, month: b.month, prev_reading: b.prevReading, curr_reading: b.currReading, total_units: b.totalUnits, wapda_units: b.wapdaUnits, gen_units: b.genUnits, gen_hours: b.genHours, wapda_rate: b.wapdaRate, gen_rate: b.genRate, wapda_amount: b.wapdaAmount, gen_amount: b.genAmount, elec_charges: b.electricity != null ? b.electricity : null, blended_rate: b.blendedRate != null ? b.blendedRate : null, other_charges: b.otherCharges, prev_balance: b.prevBalance, amount_paid: b.amountPaid, total: b.total, status: b.status, estimated: !!b.estimated, issue_date: b.issueDate || null, period_start: b.periodStart || null, period_end: b.periodEnd || null }; },
+    fromRow: function (r) { var elec = r.elec_charges != null ? Number(r.elec_charges) : Number(r.wapda_amount) + Number(r.gen_amount); var br = r.blended_rate != null ? Number(r.blended_rate) : (Number(r.total_units) > 0 ? round2(elec / Number(r.total_units)) : 0); return { id: r.id, billNo: r.bill_no, customerId: r.customer_id, month: r.month, prevReading: Number(r.prev_reading), currReading: Number(r.curr_reading), totalUnits: Number(r.total_units), wapdaUnits: Number(r.wapda_units), genUnits: Number(r.gen_units), genHours: Number(r.gen_hours), wapdaRate: Number(r.wapda_rate), genRate: Number(r.gen_rate), wapdaAmount: Number(r.wapda_amount), genAmount: Number(r.gen_amount), electricity: elec, blendedRate: br, otherCharges: Number(r.other_charges), prevBalance: Number(r.prev_balance), amountPaid: Number(r.amount_paid), total: Number(r.total), status: r.status, estimated: !!r.estimated, issueDate: r.issue_date || "", periodStart: r.period_start || "", periodEnd: r.period_end || "" }; } },
   payments: { table: "payments", toRow: function (p) { return { id: p.id, bill_id: p.billId, amount: p.amount, date: p.date || null, method: p.method || null, note: p.note || null }; },
     fromRow: function (r) { return { id: r.id, billId: r.bill_id, amount: Number(r.amount), date: r.date || "", method: r.method || "", note: r.note || "" }; } }
 };
@@ -152,7 +152,7 @@ var TABLE_COLUMNS = {
   customers: "id,name,company,contact,meter_no,install_date,address,custom_rate",
   wapda: "id,customer_id,month,prev_reading,curr_reading,rate,install_date,reading_date,estimated",
   generator: "id,month,hours,kwh,fuel_liters,diesel_cost,note",
-  bills: "id,bill_no,customer_id,month,prev_reading,curr_reading,total_units,wapda_units,gen_units,gen_hours,wapda_rate,gen_rate,wapda_amount,gen_amount,other_charges,prev_balance,amount_paid,total,status,estimated,issue_date,period_start,period_end",
+  bills: "id,bill_no,customer_id,month,prev_reading,curr_reading,total_units,wapda_units,gen_units,gen_hours,wapda_rate,gen_rate,wapda_amount,gen_amount,elec_charges,blended_rate,other_charges,prev_balance,amount_paid,total,status,estimated,issue_date,period_start,period_end",
   payments: "id,bill_id,amount,date,method,note"
 };
 async function loadFromSupabase() {
@@ -523,6 +523,43 @@ function calcRow(label, value) { return "<tr><td>" + esc(label) + "</td><td>" + 
 
 /* ================= BILL VIEW / PRINT / PDF ================= */
 var currentBillId = null;
+/* Blended rate for a bill: prefer the stored value, fall back to
+   electricity / units (covers bills saved before the mapping existed). */
+function billBlendedRate(b) {
+  if (b.blendedRate != null && isFinite(Number(b.blendedRate))) return Number(b.blendedRate);
+  var elec = (b.electricity != null && isFinite(Number(b.electricity))) ? Number(b.electricity) : Number(b.wapdaAmount) + Number(b.genAmount);
+  var u = Number(b.totalUnits) || 0;
+  return u > 0 ? round2(elec / u) : 0;
+}
+/* Amount in words (PKR), e.g. "Rupees Nineteen Thousand Seven Hundred
+   Eighty-Four and Paise Twenty-Four Only". */
+function amountInWords(n) {
+  var ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  var tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  function under1000(x) {
+    var s = "", h = Math.floor(x / 100);
+    if (h) s += ones[h] + " Hundred";
+    var r = x % 100;
+    if (r) { if (s) s += " "; s += r < 20 ? ones[r] : tens[Math.floor(r / 10)] + (r % 10 ? "-" + ones[r % 10] : ""); }
+    return s;
+  }
+  function words(x) {
+    if (x === 0) return "Zero";
+    var parts = [], c = Math.floor(x / 10000000);
+    if (c) { parts.push(under1000(c) + " Crore"); x %= 10000000; }
+    var l = Math.floor(x / 100000);
+    if (l) { parts.push(under1000(l) + " Lakh"); x %= 100000; }
+    var t = Math.floor(x / 1000);
+    if (t) { parts.push(under1000(t) + " Thousand"); x %= 1000; }
+    if (x) parts.push(under1000(x));
+    return parts.join(" ");
+  }
+  var num = Math.round(Number(n || 0) * 100) / 100;
+  var rupees = Math.floor(num), paise = Math.round((num - rupees) * 100);
+  var out = "Rupees " + words(rupees);
+  if (paise) out += " and Paise " + words(paise);
+  return out + " Only";
+}
 function billHtml(b) {
   var c = customerById(b.customerId) || { name: "—", meterNo: "—", address: "" };
   var due = round2(Number(b.total) - Number(b.amountPaid));
@@ -532,10 +569,11 @@ function billHtml(b) {
     billRow("Cost per generator unit", fmt(b.genRate), "") +
     billRow("WAPDA units", fmtNum(b.wapdaUnits, 2) + " units", fmt(b.wapdaAmount)) +
     billRow("WAPDA rate", fmt(b.wapdaRate) + " / unit", "") +
-    billRow("Total units", fmtNum(b.totalUnits, 2) + " units", fmt(b.electricity)) +
+    billRow("Total units", fmtNum(b.totalUnits, 2) + " units", "—") +
     billRow("Other charges", "", fmt(b.otherCharges)) +
     billRow("Previous balance", "", fmt(b.prevBalance)) +
     billRow("Amount paid", "", "− " + fmt(b.amountPaid));
+  var st = billStatus(b);
   return '<div class="bill-head"><div class="co">FUTURE FASHION PVT LTD</div><div class="city">Lahore</div>' +
     '<div class="title">ELECTRICITY BILL</div>' + (b.estimated ? '<div class="est">ESTIMATED BILL</div>' : "") + "</div>" +
     '<div class="bill-meta">' +
@@ -544,16 +582,17 @@ function billHtml(b) {
     "<div><b>Customer:</b> " + esc(c.name) + "</div>" +
     '<div class="r"><b>Sub-meter No.:</b> ' + esc(c.meterNo) + "</div>" +
     "<div><b>Issue date:</b> " + esc(b.issueDate || "—") + "</div>" +
-    '<div class="r"><b>Payment status:</b> ' + esc(billStatus(b).toUpperCase()) + "</div>" +
+    '<div class="r"><b>Payment status:</b> ' + esc(st.toUpperCase()) + "</div>" +
     (c.address ? "<div><b>Address:</b> " + esc(c.address) + "</div>" : "") +
     "</div>" +
     '<table class="bill-table"><thead><tr><th>Description</th><th class="num">Detail</th><th class="num">Amount (Rs)</th></tr></thead><tbody>' +
     rows +
     '<tr class="grand"><td colspan="2">TOTAL PAYABLE</td><td class="num">' + fmt(due) + "</td></tr>" +
     "</tbody></table>" +
+    '<div class="bill-stamp-row"><span class="bill-stamp ' + esc(st) + '">' + esc(st.toUpperCase()) + "</span></div>" +
+    '<div class="bill-words"><b>Amount in words:</b> ' + esc(amountInWords(due)) + "</div>" +
     '<div class="bill-foot"><span>Previous reading: ' + fmtNum(b.prevReading, 1) + ' &nbsp;·&nbsp; Current reading: ' + fmtNum(b.currReading, 1) +
-    '</span><span>Blended rate: ' + fmt(round2(Number(b.electricity) / (Number(b.totalUnits) || 1))) + ' / unit</span></div>' +
-    '<p class="bill-note">Please pay by the due date to avoid disconnection. For queries contact Future Fashion Pvt Ltd, Lahore.</p>';
+    '</span><span>Blended rate: ' + fmt(billBlendedRate(b)) + " / unit</span></div>";
 }
 function billRow(desc, detail, amount) {
   return "<tr><td>" + esc(desc) + '</td><td class="num">' + esc(detail) + '</td><td class="num">' + esc(amount) + "</td></tr>";
@@ -583,6 +622,7 @@ function drawBillPdf(b) {
   y += 8; doc.setFontSize(14); doc.setFont("helvetica", "bold");
   doc.text("ELECTRICITY BILL", W / 2, y, { align: "center" });
   y += 4; doc.setLineWidth(0.6); doc.line(x, y, W - x, y); y += 8;
+  if (b.estimated) { doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(180, 83, 9); doc.text("ESTIMATED BILL", W / 2, y, { align: "center" }); doc.setTextColor(0, 0, 0); y += 7; }
   doc.setFontSize(10); doc.setFont("helvetica", "normal");
   var left = [["Billing month:", monthLabel(b.month)], ["Customer:", c.name], ["Issue date:", b.issueDate || "—"]];
   var right = [["Bill No.:", b.billNo], ["Sub-meter No.:", c.meterNo], ["Payment status:", billStatus(b).toUpperCase()]];
@@ -596,7 +636,7 @@ function drawBillPdf(b) {
     ["Cost per generator unit", fmt(b.genRate), ""],
     ["WAPDA units", fmtNum(b.wapdaUnits, 2) + " units", fmt(b.wapdaAmount)],
     ["WAPDA rate", fmt(b.wapdaRate) + " / unit", ""],
-    ["Total units", fmtNum(b.totalUnits, 2) + " units", fmt(b.electricity)],
+    ["Total units", fmtNum(b.totalUnits, 2) + " units", "—"],
     ["Other charges", "", fmt(b.otherCharges)],
     ["Previous balance", "", fmt(b.prevBalance)],
     ["Amount paid", "", "- " + fmt(b.amountPaid)],
@@ -613,8 +653,16 @@ function drawBillPdf(b) {
   });
   y += 4; doc.setFontSize(9); doc.setTextColor(100);
   doc.text("Previous reading: " + fmtNum(b.prevReading, 1) + "   |   Current reading: " + fmtNum(b.currReading, 1), x, y);
-  y += 6; doc.text("Blended rate: " + fmt(round2(Number(b.electricity) / (Number(b.totalUnits) || 1))) + " / unit", x, y);
-  y += 8; doc.text("Please pay by the due date to avoid disconnection. For queries contact Future Fashion Pvt Ltd, Lahore.", x, y);
+  y += 6; doc.text("Blended rate: " + fmt(billBlendedRate(b)) + " / unit", x, y);
+  y += 8; doc.setFontSize(9); doc.setTextColor(15, 23, 42);
+  var wordsLines = doc.splitTextToSize("Amount in words: " + amountInWords(due), W - 2 * x);
+  doc.text(wordsLines, x, y); y += 6 * wordsLines.length;
+  var st = billStatus(b).toUpperCase();
+  var stampColor = st === "PAID" ? [21, 128, 61] : (st === "PARTIAL" ? [180, 83, 9] : [185, 28, 28]);
+  y += 4; doc.setDrawColor(stampColor[0], stampColor[1], stampColor[2]); doc.setTextColor(stampColor[0], stampColor[1], stampColor[2]);
+  doc.setLineWidth(0.7); doc.roundedRect(W - x - 38, y, 38, 10, 2, 2);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+  doc.text(st, W - x - 19, y + 7, { align: "center" });
   doc.save(b.billNo + ".pdf");
 }
 
@@ -823,7 +871,7 @@ if (typeof document !== "undefined") {
           genHours: Number($("billGenHours").value) || 0,
           wapdaRate: calc.wapdaRate, genRate: calc.genRate,
           wapdaAmount: calc.wapdaAmount, genAmount: calc.genAmount,
-          electricity: calc.electricity, otherCharges: calc.otherCharges,
+          electricity: calc.electricity, blendedRate: calc.blendedRate, otherCharges: calc.otherCharges,
           prevBalance: calc.prevBalance, total: calc.total,
           estimated: $("billEstimated").checked
         }, calc);
