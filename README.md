@@ -15,7 +15,8 @@ payments, reports, backup/restore. All amounts in PKR.
 | `config.js` | Supabase URL + anon key (empty placeholders — fill in to enable cloud sync) |
 | `manifest.json` | PWA manifest (name, icons, theme) — makes the app installable |
 | `sw.js` | Service worker: caches the app shell for offline use (cache `submeter-v1`) |
-| `icons/icon-192.png`, `icons/icon-512.png` | App icons (192/512); `icons/icon-512-maskable.png` is the maskable icon |
+| `icons/icon-192.png`, `icons/icon-512.png` | App icons (192/512 PNG); `icons/icon-512-maskable.png` is the maskable icon — PNGs live in the local working copy; they are **not in the repo yet** (binary upload is blocked — see below) |
+| `icons/icon.svg`, `icons/icon-maskable.svg` | SVG versions of the same mark — these are what the live manifest references today (Chromium accepts an SVG with `sizes: any` for the install check) |
 | `vercel.json` | Security headers only; no serverless functions (`api/` count = 0) |
 
 ## Setup
@@ -127,6 +128,16 @@ Rs 120.02). A manual combined-rate override can be set per bill.
   `config.js` is network-first, so wiring in the Supabase URL/key later
   always takes effect. Bump `CACHE_VERSION` in `sw.js` whenever the shell
   changes so old caches are dropped.
+- PNG icons pending: the 192/512 PNG icons are generated locally
+  (`icons/icon-192.png`, `icons/icon-512.png`,
+  `icons/icon-512-maskable.png`) but could **not** be pushed — the
+  `push-files` tool rejects non-UTF-8 files, the MCP has no binary
+  upload, and the legacy `custom.github` credential used by the tree
+  script returns 401 Bad credentials. Until the PNGs land, the manifest
+  references the SVG icons (install prompt works in Chromium); add the
+  PNG entries back to `manifest.json`, the PNG paths to the `SHELL` list
+  in `sw.js`, and the `apple-touch-icon` link in `index.html` when they
+  are uploaded.
 - Sessions/data: in local mode all data lives in `localStorage`
   (`submeter_billing_v1`) and survives reloads and reinstalls of the
   browser cache; in cloud mode the same data syncs to Supabase. Clearing

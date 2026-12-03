@@ -17,9 +17,8 @@ var SHELL = [
   "/export-utils.js",
   "/config.js",
   "/manifest.json",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/icon-512-maskable.png"
+  "/icons/icon.svg",
+  "/icons/icon-maskable.svg"
 ];
 
 self.addEventListener("install", function (event) {
