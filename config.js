@@ -5,6 +5,6 @@
    While both values are empty the app shows a "Supabase not connected
    yet" banner and keeps working fully on local (browser) storage. */
 window.SUBMETER_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_URL: "https://ujomjwzmduqvrtpgkzwl.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable__MwqmXKwsDHWJmd2t5rKdA_o51m-d0j"
 };

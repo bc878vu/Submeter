@@ -237,3 +237,10 @@ create policy "payments_update_anon" on public.payments
 drop policy if exists "payments_delete_anon" on public.payments;
 create policy "payments_delete_anon" on public.payments
   for delete to anon using (true);
+
+-- ---------- 8. Grants for the API roles (FIX 2026-12-03) ----------
+-- RLS policies alone are not enough: PostgREST runs as `anon`, so the
+-- tables also need plain GRANTs, otherwise every API call fails with
+-- 401 "permission denied for table ...". Grant all four operations to
+-- both API roles (anon + authenticated).
+grant select, insert, update, delete on all tables in schema public to anon, authenticated;
