@@ -382,18 +382,19 @@ function renderDashboard() {
     statCard("Bills generated", bills.length, paid + " paid · " + pending + " pending") +
     statCard("Pending amount", fmt(pendingAmt), pending + " bill(s) outstanding") +
     statCard("Generator hours", fmtNum(genHours, 1) + " hrs", gen ? fmtNum(Number(gen.kwh), 0) + " kWh produced" : "no record this month");
-  /* Bills for the selected month (compact list; tapping a row opens the bill).
-     The Outstanding-balances section stays off the Dashboard — it lives only
-     on the Reports page. */
+  /* ALL bills (every month, newest first — the list is not month-filtered;
+     the stat cards above still follow the selected month). Tapping a row
+     opens the bill. The Outstanding-balances section stays off the
+     Dashboard — it lives only on the Reports page. */
   var db = $("dashBills");
-  if (!bills.length) {
-    db.innerHTML = '<div class="card"><h3>Bills</h3><p class="empty">No bills for ' + esc(monthLabel(mk)) + ' yet.</p></div>';
+  var allBills = state.bills.slice().sort(function (a, b) { return (b.month + (b.billNo || "")).localeCompare(a.month + (a.billNo || "")); });
+  if (!allBills.length) {
+    db.innerHTML = '<div class="card"><h3>Bills</h3><p class="empty">No bills yet.</p></div>';
   } else {
-    var drows = bills.slice().sort(function (a, b) { return (a.billNo || "").localeCompare(b.billNo || ""); });
-    db.innerHTML = '<div class="card"><h3>Bills</h3><table class="data"><thead><tr><th>Bill No.</th><th>Customer</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' +
-      drows.map(function (b) {
+    db.innerHTML = '<div class="card"><h3>Bills</h3><table class="data"><thead><tr><th>Bill No.</th><th>Month</th><th>Customer</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' +
+      allBills.map(function (b) {
         var c = customerById(b.customerId);
-        return '<tr data-view-bill="' + b.id + '"><td>' + esc(b.billNo) + (b.estimated ? ' <span class="badge grey">Est.</span>' : "") + '</td><td>' + esc(c ? c.name : "—") + '</td><td class="num">' + fmt(b.total) + '</td><td>' + statusBadge(b.status) + '</td></tr>';
+        return '<tr data-view-bill="' + b.id + '"><td>' + esc(b.billNo) + (b.estimated ? ' <span class="badge grey">Est.</span>' : "") + '</td><td>' + esc(monthLabel(b.month)) + '</td><td>' + esc(c ? c.name : "—") + '</td><td class="num">' + fmt(b.total) + '</td><td>' + statusBadge(b.status) + '</td></tr>';
       }).join("") + "</tbody></table></div>";
   }
   labelTableCells();
