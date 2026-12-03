@@ -6,6 +6,13 @@
 <title>Sub-Meter Electricity Billing — Future Fashion Pvt Ltd</title>
 <meta name="description" content="Sub-meter electricity billing management for Future Fashion Pvt Ltd, Lahore — customers, WAPDA & generator records, dynamic monthly bills, payments and reports.">
 <link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1b365d">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sub-Meter Billing">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- Performance: both scripts deferred so first paint is never blocked on the
      CDN. Supabase client is only needed for cloud sync; jsPDF is NOT loaded
@@ -24,6 +31,7 @@
   </div>
   <div class="top-actions">
     <span id="connBadge" class="badge warn">Supabase not connected yet</span>
+    <button class="btn install" id="installBtn" type="button" hidden>Install App</button>
     <button class="btn ghost" id="backupBtn" type="button">Backup (JSON)</button>
     <label class="btn ghost file-btn" for="restoreFile">Restore (JSON)</label>
     <input type="file" id="restoreFile" accept="application/json,.json" hidden>

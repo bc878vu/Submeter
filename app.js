@@ -652,8 +652,40 @@ function renderAll() { renderDashboard(); renderCustomers(); renderWapda(); rend
 if (typeof document !== "undefined") {
   document.addEventListener("DOMContentLoaded", init);
 
+  /* ---- PWA: service worker (offline app shell) + install prompt ----
+     The service worker only caches same-origin shell files; Supabase
+     traffic and config.js are network-first, so cloud sync and a fresh
+     config always win. Local data lives in localStorage (LS_KEY) and
+     survives reloads with or without the worker. */
+  var deferredInstallPrompt = null;
+  function setupPwa() {
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js").catch(function () { /* offline-first is best-effort */ });
+      });
+    }
+    var btn = $("installBtn");
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault(); // show our own Install button instead of the mini-infobar
+      deferredInstallPrompt = e;
+      if (btn) btn.hidden = false;
+    });
+    window.addEventListener("appinstalled", function () {
+      deferredInstallPrompt = null;
+      if (btn) btn.hidden = true;
+    });
+    if (btn) btn.addEventListener("click", function () {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function () {
+        deferredInstallPrompt = null; btn.hidden = true;
+      }).catch(function () { /* prompt dismissed; button stays for retry */ });
+    });
+  }
+
   function init() {
     loadLocal();
+    setupPwa();
     /* Connection banner: empty config = local-only mode, never a crash. */
     if (!supabaseClient) {
       $("sbBanner").hidden = false;

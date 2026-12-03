@@ -13,6 +13,9 @@ payments, reports, backup/restore. All amounts in PKR.
 | `app.js` | All logic: billing maths, CRUD, Supabase sync, bill view/print, reports |
 | `export-utils.js` | CSV export / JSON backup / restore — **loaded lazily on first use only** |
 | `config.js` | Supabase URL + anon key (empty placeholders — fill in to enable cloud sync) |
+| `manifest.json` | PWA manifest (name, icons, theme) — makes the app installable |
+| `sw.js` | Service worker: caches the app shell for offline use (cache `submeter-v1`) |
+| `icons/icon-192.png`, `icons/icon-512.png` | App icons (192/512); `icons/icon-512-maskable.png` is the maskable icon |
 | `vercel.json` | Security headers only; no serverless functions (`api/` count = 0) |
 
 ## Setup
@@ -108,6 +111,27 @@ Rs 120.02). A manual combined-rate override can be set per bill.
   (both deferred/lazy, so neither blocks first paint). No live-browser
   timing was possible from this build worker — verify in a real browser
   after deploy.
+
+## Install on a phone (PWA)
+
+- The app is installable: `manifest.json` + `sw.js` (service worker) +
+  an in-app **Install App** button in the header (appears in Chrome on
+  Android when the browser offers installation).
+- Android / Chrome: open the site → tap **Install App** in the header,
+  or Chrome menu → **Install app** / **Add to Home screen**. The installed
+  app opens full-screen (standalone), with its own icon.
+- iPhone / Safari: Share → **Add to Home Screen** (iOS has no install
+  prompt button).
+- Offline + cache: the service worker caches only the app shell
+  (HTML/CSS/JS/manifest/icons). Supabase API traffic is never cached and
+  `config.js` is network-first, so wiring in the Supabase URL/key later
+  always takes effect. Bump `CACHE_VERSION` in `sw.js` whenever the shell
+  changes so old caches are dropped.
+- Sessions/data: in local mode all data lives in `localStorage`
+  (`submeter_billing_v1`) and survives reloads and reinstalls of the
+  browser cache; in cloud mode the same data syncs to Supabase. Clearing
+  the browser's site data removes local-only data — use **Backup (JSON)**
+  before clearing anything.
 
 ## Notes / limits
 

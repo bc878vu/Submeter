@@ -66,6 +66,8 @@ select.input{appearance:auto}
 .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
 .btn.primary:hover{background:var(--navy2)}
 .btn.ghost{background:#fff}
+.btn.install{background:#b45309;border-color:#b45309;color:#fff}
+.btn.install:hover{background:#92400e}
 .btn.danger{background:#fff;color:var(--red);border-color:#fecaca}
 .btn.danger:hover{background:var(--red-soft)}
 .btn.small{padding:5px 10px;font-size:13px}
