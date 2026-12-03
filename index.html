@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sub-Meter Electricity Billing — Future Fashion Pvt Ltd</title>
+<meta name="description" content="Sub-meter electricity billing management for Future Fashion Pvt Ltd, Lahore — customers, WAPDA & generator records, dynamic monthly bills, payments and reports.">
+<link rel="stylesheet" href="styles.css">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<!-- Performance: both scripts deferred so first paint is never blocked on the
+     CDN. Supabase client is only needed for cloud sync; jsPDF is NOT loaded
+     up front at all — it is fetched lazily the first time a PDF is requested. -->
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">FF</div>
+    <div>
+      <h1>Future Fashion Pvt Ltd</h1>
+      <p>Sub-Meter Electricity Billing &middot; Lahore</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="connBadge" class="badge warn">Supabase not connected yet</span>
+    <button class="btn ghost" id="backupBtn" type="button">Backup (JSON)</button>
+    <label class="btn ghost file-btn" for="restoreFile">Restore (JSON)</label>
+    <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+  </div>
+</header>
+
+<div id="sbBanner" class="banner warn" hidden>
+  <strong>Supabase not connected yet.</strong>
+  Add your Supabase URL and anon key in <code>config.js</code> (and run the project SQL) to sync data to the cloud.
+  Until then all data is stored locally in this browser only.
+</div>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button data-tab="dashboard" class="tab active" role="tab">Dashboard</button>
+  <button data-tab="customers" class="tab" role="tab">Customers</button>
+  <button data-tab="wapda" class="tab" role="tab">WAPDA Records</button>
+  <button data-tab="generator" class="tab" role="tab">Generator</button>
+  <button data-tab="bills" class="tab" role="tab">Bills</button>
+  <button data-tab="reports" class="tab" role="tab">Reports</button>
+</nav>
+
+<main>
+  <!-- ============ DASHBOARD ============ -->
+  <section id="tab-dashboard" class="tabpane active">
+    <div class="row between">
+      <h2>Dashboard</h2>
+      <label class="month-pick">Month
+        <input type="month" id="dashMonth">
+      </label>
+    </div>
+    <div class="cards" id="dashCards"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Current month bills</h3>
+        <div id="dashBills" class="table-wrap"></div>
+      </div>
+      <div class="card">
+        <h3>Outstanding balances</h3>
+        <div id="dashOutstanding" class="table-wrap"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CUSTOMERS ============ -->
+  <section id="tab-customers" class="tabpane">
+    <div class="row between">
+      <h2>Customers</h2>
+      <button class="btn primary" id="addCustomerBtn" type="button">+ Add Customer</button>
+    </div>
+    <div class="card">
+      <input id="custSearch" class="input" type="search" placeholder="Search by name, company, meter no. or contact…">
+    </div>
+    <form id="custForm" class="card form" hidden>
+      <h3 id="custFormTitle">New Customer</h3>
+      <input type="hidden" id="custId">
+      <div class="form-grid">
+        <label>Full name *<input id="custName" class="input" required></label>
+        <label>Company / Department<input id="custCompany" class="input"></label>
+        <label>Contact (phone)<input id="custContact" class="input" inputmode="tel"></label>
+        <label>Sub-meter number *<input id="custMeter" class="input" required></label>
+        <label>Install date<input id="custInstall" class="input" type="date"></label>
+        <label>Custom rate (Rs/unit, optional — blank = month rate)<input id="custRate" class="input" type="number" min="0" step="0.01" placeholder="e.g. 50"></label>
+        <label class="span2">Address<textarea id="custAddress" class="input" rows="2"></textarea></label>
+      </div>
+      <div class="row">
+        <button class="btn primary" type="submit">Save Customer</button>
+        <button class="btn ghost" type="button" id="custCancel">Cancel</button>
+      </div>
+      <p class="msg" id="custMsg"></p>
+    </form>
+    <div id="custList" class="table-wrap card"></div>
+  </section>
+
+  <!-- ============ WAPDA ============ -->
+  <section id="tab-wapda" class="tabpane">
+    <div class="row between">
+      <h2>WAPDA Records</h2>
+      <button class="btn primary" id="addWapdaBtn" type="button">+ Add WAPDA Record</button>
+    </div>
+    <form id="wapdaForm" class="card form" hidden>
+      <h3 id="wapdaFormTitle">New WAPDA Record</h3>
+      <input type="hidden" id="wapdaId">
+      <div class="form-grid">
+        <label>Customer *<select id="wapdaCustomer" class="input"></select></label>
+        <label>Month *<input id="wapdaMonth" class="input" type="month" required></label>
+        <label>Previous reading *<input id="wapdaPrev" class="input" type="number" min="0" step="0.01" required></label>
+        <label>Current reading *<input id="wapdaCurr" class="input" type="number" min="0" step="0.01" required></label>
+        <label>Rate (Rs/unit) *<input id="wapdaRate" class="input" type="number" min="0" step="0.01" value="50" required></label>
+        <label>Install date<input id="wapdaInstall" class="input" type="date"></label>
+        <label>Reading date<input id="wapdaReadingDate" class="input" type="date"></label>
+        <label class="check"><input type="checkbox" id="wapdaEstimated"> Estimated reading</label>
+      </div>
+      <div id="wapdaCalc" class="calc"></div>
+      <div class="row">
+        <button class="btn primary" type="submit">Save WAPDA Record</button>
+        <button class="btn ghost" type="button" id="wapdaCancel">Cancel</button>
+      </div>
+      <p class="msg" id="wapdaMsg"></p>
+    </form>
+    <div class="card">
+      <div class="row"><label>Filter by month <input type="month" id="wapdaFilterMonth" class="input"></label>
+      <button class="btn ghost" id="wapdaClearFilter" type="button">Show all</button></div>
+    </div>
+    <div id="wapdaList" class="table-wrap card"></div>
+  </section>
+
+  <!-- ============ GENERATOR ============ -->
+  <section id="tab-generator" class="tabpane">
+    <div class="row between">
+      <h2>Generator Records</h2>
+      <button class="btn primary" id="addGenBtn" type="button">+ Add Generator Record</button>
+    </div>
+    <p class="hint">The building generator is shared: one record per month. Cost per unit = total diesel cost &divide; kWh produced.</p>
+    <form id="genForm" class="card form" hidden>
+      <h3 id="genFormTitle">New Generator Record</h3>
+      <input type="hidden" id="genId">
+      <div class="form-grid">
+        <label>Month *<input id="genMonth" class="input" type="month" required></label>
+        <label>Running hours *<input id="genHours" class="input" type="number" min="0" step="0.01" required></label>
+        <label>Total kWh produced *<input id="genKwh" class="input" type="number" min="0" step="0.01" required></label>
+        <label>Fuel used (litres)<input id="genFuel" class="input" type="number" min="0" step="0.01"></label>
+        <label>Total diesel cost (Rs) *<input id="genCost" class="input" type="number" min="0" step="0.01" required></label>
+        <label>Note<input id="genNote" class="input"></label>
+      </div>
+      <div id="genCalc" class="calc"></div>
+      <div class="row">
+        <button class="btn primary" type="submit">Save Generator Record</button>
+        <button class="btn ghost" type="button" id="genCancel">Cancel</button>
+      </div>
+      <p class="msg" id="genMsg"></p>
+    </form>
+    <div id="genList" class="table-wrap card"></div>
+  </section>
+
+  <!-- ============ BILLS ============ -->
+  <section id="tab-bills" class="tabpane">
+    <div class="row between">
+      <h2>Bills</h2>
+      <button class="btn primary" id="newBillBtn" type="button">+ New Dynamic Bill</button>
+    </div>
+
+    <form id="billForm" class="card form" hidden>
+      <h3 id="billFormTitle">New Bill — dynamic projection</h3>
+      <input type="hidden" id="billId">
+      <p class="hint">Enter a partial-period reading: the app projects it to the full month (daily average &times; days in month) and splits the units between WAPDA and generator by the generator-hours share of the month. The printed bill is always presented as the full month&rsquo;s bill.</p>
+      <div class="form-grid">
+        <label>Customer *<select id="billCustomer" class="input"></select></label>
+        <label>New customer name (if not listed)<input id="billNewCustomer" class="input" placeholder="Leave blank to use selected customer"></label>
+        <label>Sub-meter no. (for new customer)<input id="billNewMeter" class="input"></label>
+        <label>Billing month *<input id="billMonth" class="input" type="month" required></label>
+        <label>Reading period start *<input id="billPeriodStart" class="input" type="date" required></label>
+        <label>Reading period end *<input id="billPeriodEnd" class="input" type="date" required></label>
+        <label>Previous reading *<input id="billPrev" class="input" type="number" min="0" step="0.01" required></label>
+        <label>Current reading *<input id="billCurr" class="input" type="number" min="0" step="0.01" required></label>
+        <label>WAPDA rate (Rs/unit) *<input id="billWapdaRate" class="input" type="number" min="0" step="0.01" value="50" required></label>
+        <label>Generator hours this month *<input id="billGenHours" class="input" type="number" min="0" step="0.01" value="0" required></label>
+        <label>Generator cost / unit (Rs)<input id="billGenRate" class="input" type="number" min="0" step="0.01" placeholder="Auto from generator record"></label>
+        <label>Other charges (Rs)<input id="billOther" class="input" type="number" min="0" step="0.01" value="0"></label>
+        <label class="check"><input type="checkbox" id="billEstimated"> Estimated bill</label>
+        <label class="check"><input type="checkbox" id="billOverride"> Manual combined-rate override
+          <input id="billOverrideRate" class="input" type="number" min="0" step="0.01" placeholder="Rs/unit" disabled></label>
+      </div>
+      <div id="billCalc" class="calc"></div>
+      <div class="row">
+        <button class="btn primary" type="submit">Save Bill</button>
+        <button class="btn ghost" type="button" id="billCancel">Cancel</button>
+      </div>
+      <p class="msg" id="billMsg"></p>
+    </form>
+
+    <div class="card">
+      <div class="row">
+        <label>Filter by month <input type="month" id="billFilterMonth" class="input"></label>
+        <label>Filter by customer <select id="billFilterCustomer" class="input"><option value="">All customers</option></select></label>
+        <button class="btn ghost" id="billClearFilter" type="button">Show all</button>
+      </div>
+    </div>
+    <div id="billList" class="table-wrap card"></div>
+
+    <div id="payBox" class="card form" hidden>
+      <h3>Record Payment</h3>
+      <input type="hidden" id="payBillId">
+      <div class="form-grid">
+        <label>Bill<input id="payBillNo" class="input" disabled></label>
+        <label>Amount (Rs) *<input id="payAmount" class="input" type="number" min="0.01" step="0.01" required></label>
+        <label>Date<input id="payDate" class="input" type="date"></label>
+        <label>Method<select id="payMethod" class="input"><option>Cash</option><option>Bank Transfer</option><option>JazzCash</option><option>Easypaisa</option><option>Cheque</option><option>Other</option></select></label>
+        <label>Note<input id="payNote" class="input"></label>
+      </div>
+      <div class="row">
+        <button class="btn primary" type="button" id="paySave">Save Payment</button>
+        <button class="btn ghost" type="button" id="payCancel">Cancel</button>
+      </div>
+      <p class="msg" id="payMsg"></p>
+    </div>
+  </section>
+
+  <!-- ============ REPORTS ============ -->
+  <section id="tab-reports" class="tabpane">
+    <h2>Reports</h2>
+    <div class="card">
+      <div class="row">
+        <label>Month <input type="month" id="repMonth" class="input"></label>
+        <label>Report
+          <select id="repKind" class="input">
+            <option value="customer">Customer-wise bills</option>
+            <option value="monthly">Monthly consumption</option>
+            <option value="wapda">WAPDA cost</option>
+            <option value="generator">Generator cost</option>
+            <option value="payments">Payment history</option>
+            <option value="outstanding">Outstanding bills</option>
+            <option value="comparison">Monthly cost comparison</option>
+          </select>
+        </label>
+        <button class="btn primary" id="repRun" type="button">Run Report</button>
+        <button class="btn ghost" id="repCsv" type="button">Export CSV (Excel)</button>
+      </div>
+    </div>
+    <div id="repOut" class="table-wrap card"></div>
+  </section>
+</main>
+
+<!-- ============ BILL VIEW / PRINT ============ -->
+<div id="billModal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="row between modal-actions">
+      <h3>Bill preview</h3>
+      <div class="row">
+        <button class="btn primary" id="billPdfBtn" type="button">Download PDF</button>
+        <button class="btn" id="billPrintBtn" type="button">Print</button>
+        <button class="btn ghost" id="billCloseBtn" type="button">Close</button>
+      </div>
+    </div>
+    <div id="billPrint" class="bill-sheet"></div>
+  </div>
+</div>
+
+<footer class="footer">
+  <p>Future Fashion Pvt Ltd &middot; Sub-Meter Electricity Billing &middot; All amounts in PKR</p>
+</footer>
+
+<script defer src="app.js"></script>
+</body>
+</html>

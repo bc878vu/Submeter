@@ -1,0 +1,135 @@
+/* Sub-Meter Electricity Billing — Future Fashion Pvt Ltd */
+:root{
+  --navy:#1b365d; --navy2:#25497e; --accent:#0e7490; --accent-soft:#e0f2fe;
+  --bg:#f1f5f9; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --green:#15803d; --green-soft:#dcfce7; --amber:#b45309; --amber-soft:#fef3c7;
+  --red:#b91c1c; --red-soft:#fee2e2; --radius:12px;
+  --shadow:0 1px 3px rgba(15,23,42,.08),0 4px 14px rgba(15,23,42,.05);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45}
+h1{font-size:19px;margin:0} h2{font-size:19px;margin:0 0 12px} h3{font-size:16px;margin:0 0 10px}
+p{margin:0 0 10px} code{background:#e2e8f0;padding:1px 5px;border-radius:4px;font-size:13px}
+
+/* Header */
+.topbar{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center}
+.brand-mark{width:46px;height:46px;border-radius:10px;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;letter-spacing:.5px}
+.brand p{margin:0;color:#cbd5e1;font-size:13px}
+.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-block;padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:600}
+.badge.warn{background:var(--amber-soft);color:var(--amber)}
+.badge.ok{background:var(--green-soft);color:var(--green)}
+.badge.grey{background:#e2e8f0;color:#475569}
+.badge.red{background:var(--red-soft);color:var(--red)}
+.badge.green{background:var(--green-soft);color:var(--green)}
+
+/* Banner + tabs */
+.banner{margin:14px 20px 0;padding:12px 16px;border-radius:var(--radius);font-size:14px}
+.banner.warn{background:#fffbeb;border:1px solid #fde68a;color:#78350f}
+.tabs{display:flex;gap:6px;padding:14px 20px 0;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:#fff;color:var(--text);padding:9px 16px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:600}
+.tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tab:hover{border-color:var(--navy)}
+
+/* Layout */
+main{padding:16px 20px 30px;max-width:1180px;margin:0 auto}
+.tabpane{display:none}.tabpane.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.hint{color:var(--muted);font-size:13.5px}
+.msg{font-size:13.5px;min-height:1em;margin:8px 0 0}
+.msg.err{color:var(--red)} .msg.ok{color:var(--green)}
+.footer{text-align:center;color:var(--muted);font-size:13px;padding:18px}
+
+/* Dashboard cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
+.stat .label{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.stat .value{font-size:24px;font-weight:800;margin-top:4px}
+.stat .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+/* Forms */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.form-grid .span2{grid-column:1/-1}
+label{font-size:13.5px;font-weight:600;color:#334155;display:block}
+label.check{display:flex;gap:8px;align-items:center;font-weight:600}
+.input{width:100%;margin-top:4px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14.5px;font-family:inherit;background:#fff;color:var(--text)}
+.input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+textarea.input{resize:vertical}
+select.input{appearance:auto}
+.btn{border:1px solid var(--line);background:#fff;color:var(--text);padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600}
+.btn:hover{border-color:var(--navy)}
+.btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.primary:hover{background:var(--navy2)}
+.btn.ghost{background:#fff}
+.btn.danger{background:#fff;color:var(--red);border-color:#fecaca}
+.btn.danger:hover{background:var(--red-soft)}
+.btn.small{padding:5px 10px;font-size:13px}
+.file-btn{cursor:pointer}
+.calc{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;font-size:14px}
+.calc:empty{display:none}
+.calc table{width:100%;border-collapse:collapse}
+.calc td{padding:3px 0}
+.calc td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.calc tr.total td{font-weight:800;border-top:1px solid var(--line);padding-top:7px}
+.month-pick{font-size:13.5px;font-weight:600;color:#334155}
+
+/* Tables */
+.table-wrap{overflow-x:auto;content-visibility:auto;contain-intrinsic-size:auto 320px}
+table.data{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
+table.data th,table.data td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.data th{background:#f8fafc;font-size:12.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+table.data td.num,table.data th.num{text-align:right;font-variant-numeric:tabular-nums}
+table.data tr:hover td{background:#f8fafc}
+.empty{color:var(--muted);padding:14px;text-align:center}
+
+/* Modal + bill sheet */
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:50}
+.modal[hidden]{display:none}
+.modal-box{background:#fff;border-radius:14px;max-width:860px;width:100%;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal-actions{margin-bottom:12px}
+.bill-sheet{background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:28px 30px;font-size:14px}
+.bill-head{text-align:center;border-bottom:3px double #1b365d;padding-bottom:12px;margin-bottom:14px}
+.bill-head .co{font-size:22px;font-weight:800;letter-spacing:1px;color:#1b365d}
+.bill-head .city{font-size:13px;color:#475569}
+.bill-head .title{font-size:17px;font-weight:800;letter-spacing:3px;margin-top:10px}
+.bill-head .est{font-size:12px;color:#b45309;font-weight:700;letter-spacing:1px}
+.bill-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:14px;font-size:13.5px}
+.bill-meta b{color:#1b365d}
+.bill-meta .r{text-align:right}
+.bill-table{width:100%;border-collapse:collapse;margin:6px 0 12px}
+.bill-table th,.bill-table td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left}
+.bill-table th{background:#1b365d;color:#fff;font-size:12.5px;text-transform:uppercase;letter-spacing:.4px}
+.bill-table td.num,.bill-table th.num{text-align:right;font-variant-numeric:tabular-nums}
+.bill-table tr.grand td{font-weight:800;background:#eff6ff;font-size:15px}
+.bill-table tr.sub td{font-weight:700;background:#f8fafc}
+.bill-foot{font-size:12px;color:#475569;border-top:1px solid #e2e8f0;padding-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bill-note{font-size:12px;color:#64748b;margin-top:10px}
+
+@media (max-width:760px){
+  .grid2{grid-template-columns:1fr}
+  .topbar{padding:12px 14px}
+  main{padding:12px 12px 24px}
+  .tabs{padding:12px 12px 0}
+  .banner{margin:12px 12px 0}
+  .bill-sheet{padding:18px 14px}
+  .bill-meta{grid-template-columns:1fr}
+  .bill-meta .r{text-align:left}
+  .stat .value{font-size:21px}
+}
+
+/* ============ PRINT: A4 bill only ============ */
+@page{size:A4;margin:12mm}
+@media print{
+  body{background:#fff}
+  body *{visibility:hidden}
+  #billPrint,#billPrint *{visibility:visible}
+  #billPrint{position:absolute;inset:0;border:none;border-radius:0;padding:0}
+  .modal{position:static;background:none;padding:0;overflow:visible;display:block}
+  .modal-box{box-shadow:none;max-width:none;padding:0}
+  .modal-actions,.topbar,.tabs,main,.footer,.banner{display:none!important}
+}

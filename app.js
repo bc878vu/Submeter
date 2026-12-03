@@ -1,0 +1,935 @@
+/* Sub-Meter Electricity Billing — Future Fashion Pvt Ltd, Lahore.
+   Plain static app, no build step. Data: Supabase when configured,
+   otherwise localStorage (browser-only). All amounts PKR. */
+"use strict";
+
+/* ================= PURE BILLING MATHS (no DOM — unit-testable) ================= */
+function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+function daysInMonth(year, month1to12) { return new Date(year, month1to12, 0).getDate(); }
+function daysBetween(startISO, endISO) {
+  const a = new Date(startISO + "T00:00:00"), b = new Date(endISO + "T00:00:00");
+  return Math.round((b - a) / 86400000) + 1; // inclusive day count
+}
+/* Project a partial-period reading to the full month. */
+function dailyAverage(units, periodDays) { return periodDays > 0 ? units / periodDays : 0; }
+function projectFullMonth(units, periodDays, monthDays) {
+  return dailyAverage(units, periodDays) * monthDays;
+}
+/* Generator share of the month = generator hours / total hours in the month. */
+function generatorShare(genHours, monthDays) {
+  const totalHours = monthDays * 24;
+  return totalHours > 0 ? genHours / totalHours : 0;
+}
+/* Split projected units between generator and WAPDA (full precision kept;
+   display values rounded — amounts are computed from the precise split,
+   which is what makes 262.5267 x 50 = 13,126.33, not 13,126.50). */
+function splitUnits(totalUnits, genHours, monthDays) {
+  const share = generatorShare(genHours, monthDays);
+  const genUnits = totalUnits * share;
+  return { share: share, genUnits: genUnits, wapdaUnits: totalUnits - genUnits };
+}
+function generatorCostPerUnit(totalCost, kwh) { return kwh > 0 ? totalCost / kwh : 0; }
+/* Full bill computation from a partial-period reading.
+   Returns precise + rounded-display values; amounts from precise values. */
+function computeBill(opts) {
+  const units = Number(opts.currReading) - Number(opts.prevReading);
+  const periodDays = daysBetween(opts.periodStart, opts.periodEnd);
+  const mDays = daysInMonth(opts.year, opts.month);
+  const dailyAvg = dailyAverage(units, periodDays);
+  const totalUnits = projectFullMonth(units, periodDays, mDays);
+  const split = splitUnits(totalUnits, Number(opts.genHours) || 0, mDays);
+  let genRate = Number(opts.genRate) || 0;
+  let wapdaRate = Number(opts.wapdaRate) || 0;
+  let overrideRate = null;
+  if (opts.overrideRate != null && Number(opts.overrideRate) > 0) {
+    overrideRate = Number(opts.overrideRate);
+    genRate = overrideRate; wapdaRate = overrideRate;
+  }
+  const genAmount = round2(split.genUnits * genRate);
+  const wapdaAmount = round2(split.wapdaUnits * wapdaRate);
+  const electricity = round2(genAmount + wapdaAmount);
+  const other = round2(Number(opts.otherCharges) || 0);
+  const prevBal = round2(Number(opts.prevBalance) || 0);
+  const total = round2(electricity + other + prevBal);
+  return {
+    units: round2(units), periodDays: periodDays, monthDays: mDays,
+    dailyAvg: round2(dailyAvg), totalUnits: round2(totalUnits),
+    totalUnitsPrecise: totalUnits,
+    genSharePct: round2(split.share * 100),
+    genUnits: round2(split.genUnits), wapdaUnits: round2(split.wapdaUnits),
+    genUnitsPrecise: split.genUnits, wapdaUnitsPrecise: split.wapdaUnits,
+    genRate: round2(genRate), wapdaRate: round2(wapdaRate),
+    overrideRate: overrideRate, genAmount: genAmount, wapdaAmount: wapdaAmount,
+    electricity: electricity, otherCharges: other, prevBalance: prevBal,
+    total: total, blendedRate: totalUnits > 0 ? round2(electricity / totalUnits) : 0
+  };
+}
+/* WAPDA record maths: units, cost, daily average, next-month estimate. */
+function computeWapda(prev, curr, rate, installISO, readingISO) {
+  const units = round2(Number(curr) - Number(prev));
+  const cost = round2(units * Number(rate));
+  let dailyAvg = null, nextEstimate = null, periodDays = null;
+  if (installISO && readingISO) {
+    periodDays = daysBetween(installISO, readingISO);
+    dailyAvg = periodDays > 0 ? round2(units / periodDays) : null;
+    if (dailyAvg != null) {
+      const d = new Date(readingISO + "T00:00:00");
+      const ny = d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+      const nm = d.getMonth() === 11 ? 1 : d.getMonth() + 2;
+      nextEstimate = round2(dailyAvg * daysInMonth(ny, nm));
+    }
+  }
+  return { units: units, cost: cost, dailyAvg: dailyAvg, nextEstimate: nextEstimate, periodDays: periodDays };
+}
+function billStatus(bill) {
+  const paid = Number(bill.amountPaid) || 0, total = Number(bill.total) || 0;
+  if (paid >= total - 0.005 && total > 0) return "paid";
+  if (paid > 0) return "partial";
+  return "unpaid";
+}
+function nextBillNo(bills, monthKey) {
+  const yyyymm = monthKey.replace("-", "");
+  const inMonth = bills.filter(function (b) { return b.month === monthKey; }).length;
+  let n = inMonth + 1, no;
+  do { no = "FF-" + yyyymm + "-" + String(n).padStart(3, "0"); n++; }
+  while (bills.some(function (b) { return b.billNo === no; }));
+  return no;
+}
+
+var SubMeterMath = { round2: round2, daysInMonth: daysInMonth, daysBetween: daysBetween,
+  dailyAverage: dailyAverage, projectFullMonth: projectFullMonth,
+  generatorShare: generatorShare, splitUnits: splitUnits,
+  generatorCostPerUnit: generatorCostPerUnit, computeBill: computeBill,
+  computeWapda: computeWapda, billStatus: billStatus, nextBillNo: nextBillNo };
+if (typeof module !== "undefined" && module.exports) module.exports = SubMeterMath;
+if (typeof window !== "undefined") window.SubMeterMath = SubMeterMath;
+
+/* ================= CONFIG / SUPABASE ================= */
+var CFG = (typeof window !== "undefined" && window.SUBMETER_CONFIG) || {};
+var SUPABASE_URL = (CFG.SUPABASE_URL || "").trim();
+var SUPABASE_KEY = (CFG.SUPABASE_ANON_KEY || "").trim();
+var supabaseClient = null;
+if (typeof window !== "undefined" && SUPABASE_URL && SUPABASE_KEY && window.supabase) {
+  try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { supabaseClient = null; }
+}
+var supabaseConnected = !!supabaseClient;
+
+/* ================= STATE + PERSISTENCE ================= */
+var LS_KEY = "submeter_billing_v1";
+var state = { customers: [], wapda: [], generator: [], bills: [], payments: [] };
+var cloudOk = false; // true once a Supabase round-trip has succeeded
+
+function uid() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
+}
+function loadLocal() {
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (raw) { var d = JSON.parse(raw); if (d && typeof d === "object") state = Object.assign(state, d); }
+  } catch (e) { /* corrupted local data: start empty rather than crash */ }
+}
+function saveLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* storage full/blocked */ }
+}
+/* Supabase table <-> app-object mapping (snake_case columns). */
+var TABLE_MAP = {
+  customers: { table: "customers", toRow: function (c) { return { id: c.id, name: c.name, company: c.company || null, contact: c.contact || null, meter_no: c.meterNo, install_date: c.installDate || null, address: c.address || null, custom_rate: c.customRate != null ? c.customRate : null }; },
+    fromRow: function (r) { return { id: r.id, name: r.name, company: r.company || "", contact: r.contact || "", meterNo: r.meter_no, installDate: r.install_date || "", address: r.address || "", customRate: r.custom_rate != null ? Number(r.custom_rate) : null }; } },
+  wapda: { table: "wapda_records", toRow: function (w) { return { id: w.id, customer_id: w.customerId, month: w.month, prev_reading: w.prevReading, curr_reading: w.currReading, rate: w.rate, install_date: w.installDate || null, reading_date: w.readingDate || null, estimated: !!w.estimated }; },
+    fromRow: function (r) { return { id: r.id, customerId: r.customer_id, month: r.month, prevReading: Number(r.prev_reading), currReading: Number(r.curr_reading), rate: Number(r.rate), installDate: r.install_date || "", readingDate: r.reading_date || "", estimated: !!r.estimated }; } },
+  generator: { table: "generator_records", toRow: function (g) { return { id: g.id, month: g.month, hours: g.hours, kwh: g.kwh, fuel_liters: g.fuelLiters != null ? g.fuelLiters : null, diesel_cost: g.dieselCost, note: g.note || null }; },
+    fromRow: function (r) { return { id: r.id, month: r.month, hours: Number(r.hours), kwh: Number(r.kwh), fuelLiters: r.fuel_liters != null ? Number(r.fuel_liters) : null, dieselCost: Number(r.diesel_cost), note: r.note || "" }; } },
+  bills: { table: "bills", toRow: function (b) { return { id: b.id, bill_no: b.billNo, customer_id: b.customerId, month: b.month, prev_reading: b.prevReading, curr_reading: b.currReading, total_units: b.totalUnits, wapda_units: b.wapdaUnits, gen_units: b.genUnits, gen_hours: b.genHours, wapda_rate: b.wapdaRate, gen_rate: b.genRate, wapda_amount: b.wapdaAmount, gen_amount: b.genAmount, other_charges: b.otherCharges, prev_balance: b.prevBalance, amount_paid: b.amountPaid, total: b.total, status: b.status, estimated: !!b.estimated, issue_date: b.issueDate || null, period_start: b.periodStart || null, period_end: b.periodEnd || null }; },
+    fromRow: function (r) { return { id: r.id, billNo: r.bill_no, customerId: r.customer_id, month: r.month, prevReading: Number(r.prev_reading), currReading: Number(r.curr_reading), totalUnits: Number(r.total_units), wapdaUnits: Number(r.wapda_units), genUnits: Number(r.gen_units), genHours: Number(r.gen_hours), wapdaRate: Number(r.wapda_rate), genRate: Number(r.gen_rate), wapdaAmount: Number(r.wapda_amount), genAmount: Number(r.gen_amount), otherCharges: Number(r.other_charges), prevBalance: Number(r.prev_balance), amountPaid: Number(r.amount_paid), total: Number(r.total), status: r.status, estimated: !!r.estimated, issueDate: r.issue_date || "", periodStart: r.period_start || "", periodEnd: r.period_end || "" }; } },
+  payments: { table: "payments", toRow: function (p) { return { id: p.id, bill_id: p.billId, amount: p.amount, date: p.date || null, method: p.method || null, note: p.note || null }; },
+    fromRow: function (r) { return { id: r.id, billId: r.bill_id, amount: Number(r.amount), date: r.date || "", method: r.method || "", note: r.note || "" }; } }
+};
+/* Fetch only the columns each screen needs, all tables in parallel
+   (one round-trip, no N+1 per-customer queries — every screen renders
+   from this single in-memory snapshot afterwards). */
+var TABLE_COLUMNS = {
+  customers: "id,name,company,contact,meter_no,install_date,address,custom_rate",
+  wapda: "id,customer_id,month,prev_reading,curr_reading,rate,install_date,reading_date,estimated",
+  generator: "id,month,hours,kwh,fuel_liters,diesel_cost,note",
+  bills: "id,bill_no,customer_id,month,prev_reading,curr_reading,total_units,wapda_units,gen_units,gen_hours,wapda_rate,gen_rate,wapda_amount,gen_amount,other_charges,prev_balance,amount_paid,total,status,estimated,issue_date,period_start,period_end",
+  payments: "id,bill_id,amount,date,method,note"
+};
+async function loadFromSupabase() {
+  if (!supabaseClient) return false;
+  try {
+    var keys = Object.keys(TABLE_MAP);
+    var results = await Promise.all(keys.map(function (key) {
+      return supabaseClient.from(TABLE_MAP[key].table).select(TABLE_COLUMNS[key]);
+    }));
+    results.forEach(function (res, i) {
+      if (res.error) throw res.error;
+      state[keys[i]] = (res.data || []).map(TABLE_MAP[keys[i]].fromRow);
+    });
+    cloudOk = true; return true;
+  } catch (e) { cloudOk = false; return false; }
+}
+/* Cloud sync: debounced (300 ms) and dirty-table-only — a save upserts just
+   the table that changed instead of all five, and rapid edits collapse into
+   one round-trip. Deletes are queued and applied as single-row deletes. */
+var dirtyTables = new Set();
+var pendingDeletes = [];
+var cloudSyncTimer = null;
+function queueCloudDelete(key, id) { pendingDeletes.push({ key: key, id: id }); }
+function persist(changedKey) {
+  saveLocal();
+  if (changedKey) dirtyTables.add(changedKey);
+  else Object.keys(TABLE_MAP).forEach(function (k) { dirtyTables.add(k); });
+  scheduleCloudSync();
+}
+function scheduleCloudSync() {
+  if (!supabaseClient) return;
+  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(saveToSupabase, 300);
+}
+async function saveToSupabase() {
+  if (!supabaseClient) return;
+  try {
+    var deletes = pendingDeletes.splice(0, pendingDeletes.length);
+    for (var d = 0; d < deletes.length; d++) {
+      var del = await supabaseClient.from(TABLE_MAP[deletes[d].key].table).delete().eq("id", deletes[d].id);
+      if (del.error) throw del.error;
+    }
+    var tables = Array.from(dirtyTables); dirtyTables.clear();
+    for (var t = 0; t < tables.length; t++) {
+      var m = TABLE_MAP[tables[t]];
+      var rows = state[tables[t]].map(m.toRow);
+      if (!rows.length) continue;
+      var res = await supabaseClient.from(m.table).upsert(rows, { onConflict: "id" });
+      if (res.error) throw res.error;
+    }
+    cloudOk = true;
+  } catch (e) { cloudOk = false; /* local copy is already saved; retry on next save */ }
+}
+/* Lazy loaders: jsPDF and the export helpers are fetched only on first use. */
+var jspdfPromise = null;
+function loadJsPdf() {
+  if (typeof window !== "undefined" && window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+  if (jspdfPromise) return jspdfPromise;
+  jspdfPromise = new Promise(function (resolve, reject) {
+    var s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+    s.onload = function () { resolve(); };
+    s.onerror = function () { jspdfPromise = null; reject(new Error("PDF library failed to load.")); };
+    document.head.appendChild(s);
+  });
+  return jspdfPromise;
+}
+var exportUtilsPromise = null;
+function loadExportUtils() {
+  if (typeof window !== "undefined" && window.SubMeterExport) return Promise.resolve(window.SubMeterExport);
+  if (exportUtilsPromise) return exportUtilsPromise;
+  exportUtilsPromise = new Promise(function (resolve, reject) {
+    var s = document.createElement("script");
+    s.src = "export-utils.js";
+    s.onload = function () { resolve(window.SubMeterExport); };
+    s.onerror = function () { exportUtilsPromise = null; reject(new Error("Export helpers failed to load.")); };
+    document.head.appendChild(s);
+  });
+  return exportUtilsPromise;
+}
+
+/* ================= UTILS (browser) ================= */
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function fmt(n) { return "Rs " + Number(n || 0).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function fmtNum(n, d) { return Number(n || 0).toLocaleString("en-PK", { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+function currentMonthKey() { return todayISO().slice(0, 7); }
+function monthLabel(key) {
+  if (!key) return "—";
+  var p = key.split("-");
+  return new Date(Number(p[0]), Number(p[1]) - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+}
+function monthKeyOf(iso) { return (iso || "").slice(0, 7); }
+function customerById(id) { return state.customers.find(function (c) { return c.id === id; }); }
+function billById(id) { return state.bills.find(function (b) { return b.id === id; }); }
+function genRecordFor(monthKey) { return state.generator.find(function (g) { return g.month === monthKey; }); }
+function customerBalance(customerId, excludeBillId) {
+  var bal = 0;
+  state.bills.forEach(function (b) {
+    if (b.customerId === customerId && b.id !== excludeBillId) bal += (Number(b.total) || 0) - (Number(b.amountPaid) || 0);
+  });
+  return round2(Math.max(0, bal));
+}
+function lastReadingFor(customerId) {
+  var best = null;
+  state.bills.forEach(function (b) { if (b.customerId === customerId && (!best || b.month >= best.month)) best = b; });
+  if (best) return Number(best.currReading);
+  var w = null;
+  state.wapda.forEach(function (r) { if (r.customerId === customerId && (!w || r.month >= w.month)) w = r; });
+  return w ? Number(w.currReading) : 0;
+}
+function refreshBillStatus(bill) { bill.status = billStatus(bill); }
+
+/* ================= CRUD ================= */
+function saveCustomer(data) {
+  if (state.customers.some(function (c) { return c.meterNo === data.meterNo && c.id !== data.id; }))
+    throw new Error("Sub-meter number " + data.meterNo + " is already assigned to another customer.");
+  if (data.id) {
+    var i = state.customers.findIndex(function (c) { return c.id === data.id; });
+    if (i >= 0) state.customers[i] = data;
+  } else { data.id = uid(); state.customers.push(data); }
+  persist("customers"); return data;
+}
+function deleteCustomer(id) {
+  if (state.bills.some(function (b) { return b.customerId === id; }) || state.wapda.some(function (w) { return w.customerId === id; }))
+    throw new Error("Cannot delete: this customer has bills or WAPDA records. Delete those first.");
+  state.customers = state.customers.filter(function (c) { return c.id !== id; });
+  queueCloudDelete("customers", id); persist("customers");
+}
+function saveWapda(data) {
+  if (state.wapda.some(function (w) { return w.customerId === data.customerId && w.month === data.month && w.id !== data.id; }))
+    throw new Error("A WAPDA record already exists for this customer in " + monthLabel(data.month) + ".");
+  if (data.id) { var i = state.wapda.findIndex(function (w) { return w.id === data.id; }); if (i >= 0) state.wapda[i] = data; }
+  else { data.id = uid(); state.wapda.push(data); }
+  persist("wapda"); return data;
+}
+function deleteWapda(id) { state.wapda = state.wapda.filter(function (w) { return w.id !== id; }); queueCloudDelete("wapda", id); persist("wapda"); }
+function saveGenerator(data) {
+  if (state.generator.some(function (g) { return g.month === data.month && g.id !== data.id; }))
+    throw new Error("A generator record already exists for " + monthLabel(data.month) + ".");
+  if (data.id) { var i = state.generator.findIndex(function (g) { return g.id === data.id; }); if (i >= 0) state.generator[i] = data; }
+  else { data.id = uid(); state.generator.push(data); }
+  persist("generator"); return data;
+}
+function deleteGenerator(id) { state.generator = state.generator.filter(function (g) { return g.id !== id; }); queueCloudDelete("generator", id); persist("generator"); }
+
+function saveBill(data, calc) {
+  if (!data.id) {
+    data.id = uid();
+    data.billNo = nextBillNo(state.bills, data.month);
+    data.amountPaid = 0;
+    data.issueDate = todayISO();
+    state.bills.push(data);
+  } else {
+    var i = state.bills.findIndex(function (b) { return b.id === data.id; });
+    if (i >= 0) { data.billNo = state.bills[i].billNo; data.amountPaid = state.bills[i].amountPaid; data.issueDate = state.bills[i].issueDate; state.bills[i] = data; }
+  }
+  refreshBillStatus(data);
+  persist("bills"); return data;
+}
+function deleteBill(id) {
+  state.payments.filter(function (p) { return p.billId === id; }).forEach(function (p) { queueCloudDelete("payments", p.id); });
+  state.payments = state.payments.filter(function (p) { return p.billId !== id; });
+  state.bills = state.bills.filter(function (b) { return b.id !== id; });
+  queueCloudDelete("bills", id); persist("bills"); persist("payments");
+}
+function recordPayment(billId, amount, date, method, note) {
+  var bill = billById(billId);
+  if (!bill) throw new Error("Bill not found.");
+  var due = round2(Number(bill.total) - Number(bill.amountPaid));
+  if (amount <= 0) throw new Error("Amount must be greater than zero.");
+  if (amount > due + 0.005) throw new Error("Amount exceeds the outstanding " + fmt(due) + " on this bill.");
+  state.payments.push({ id: uid(), billId: billId, amount: round2(amount), date: date || todayISO(), method: method || "Cash", note: note || "" });
+  bill.amountPaid = round2(Number(bill.amountPaid) + Number(amount));
+  refreshBillStatus(bill);
+  persist("bills"); persist("payments"); return bill;
+}
+
+/* ================= RENDERING ================= */
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach(function (t) { t.classList.toggle("active", t.dataset.tab === name); });
+  document.querySelectorAll(".tabpane").forEach(function (p) { p.classList.toggle("active", p.id === "tab-" + name); });
+  if (name === "dashboard") renderDashboard();
+  if (name === "customers") renderCustomers();
+  if (name === "wapda") renderWapda();
+  if (name === "generator") renderGenerator();
+  if (name === "bills") renderBills();
+  if (name === "reports") runReport();
+}
+function statusBadge(s) {
+  if (s === "paid") return '<span class="badge green">Paid</span>';
+  if (s === "partial") return '<span class="badge warn">Partial</span>';
+  return '<span class="badge red">Unpaid</span>';
+}
+function monthBills(monthKey) { return state.bills.filter(function (b) { return b.month === monthKey; }); }
+
+function renderDashboard() {
+  var mk = $("dashMonth").value || currentMonthKey();
+  var bills = monthBills(mk);
+  var totalUnits = bills.reduce(function (s, b) { return s + (Number(b.totalUnits) || 0); }, 0);
+  var totalCost = bills.reduce(function (s, b) { return s + (Number(b.total) || 0); }, 0);
+  var paid = bills.filter(function (b) { return b.status === "paid"; }).length;
+  var pending = bills.filter(function (b) { return b.status !== "paid"; }).length;
+  var pendingAmt = bills.reduce(function (s, b) { return s + Math.max(0, (Number(b.total) || 0) - (Number(b.amountPaid) || 0)); }, 0);
+  var gen = genRecordFor(mk);
+  var genHours = gen ? Number(gen.hours) : 0;
+  $("dashCards").innerHTML =
+    statCard("Total customers", state.customers.length, "") +
+    statCard("Units (" + monthLabel(mk) + ")", fmtNum(totalUnits, 2), "projected full-month units") +
+    statCard("Total cost", fmt(totalCost), monthLabel(mk)) +
+    statCard("Bills generated", bills.length, paid + " paid · " + pending + " pending") +
+    statCard("Pending amount", fmt(pendingAmt), pending + " bill(s) outstanding") +
+    statCard("Generator hours", fmtNum(genHours, 1) + " hrs", gen ? fmtNum(Number(gen.kwh), 0) + " kWh produced" : "no record this month");
+  $("dashBills").innerHTML = bills.length ? billsTable(bills, false) :
+    '<p class="empty">No bills for ' + esc(monthLabel(mk)) + ' yet.</p>';
+  var debtors = state.customers.map(function (c) { return { c: c, bal: customerBalance(c.id) }; })
+    .filter(function (x) { return x.bal > 0; }).sort(function (a, b) { return b.bal - a.bal; });
+  $("dashOutstanding").innerHTML = debtors.length ?
+    '<table class="data"><thead><tr><th>Customer</th><th>Meter</th><th class="num">Outstanding</th></tr></thead><tbody>' +
+    debtors.map(function (x) { return "<tr><td>" + esc(x.c.name) + "</td><td>" + esc(x.c.meterNo) + "</td><td class=\"num\">" + fmt(x.bal) + "</td></tr>"; }).join("") +
+    "</tbody></table>" : '<p class="empty">No outstanding balances. All clear.</p>';
+}
+function statCard(label, value, sub) {
+  return '<div class="stat"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + esc(sub) + '</div></div>';
+}
+function billsTable(bills, withActions) {
+  var rows = bills.slice().sort(function (a, b) { return (b.month + (b.billNo || "")).localeCompare(a.month + (a.billNo || "")); });
+  return '<table class="data"><thead><tr><th>Bill No.</th><th>Month</th><th>Customer</th><th class="num">Units</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th>' +
+    (withActions ? "<th>Actions</th>" : "") + '</tr></thead><tbody>' +
+    rows.map(function (b) {
+      var c = customerById(b.customerId);
+      return "<tr><td>" + esc(b.billNo) + (b.estimated ? ' <span class="badge grey">Est.</span>' : "") + "</td><td>" + esc(monthLabel(b.month)) + "</td><td>" + esc(c ? c.name : "?") + "</td>" +
+        '<td class="num">' + fmtNum(b.totalUnits, 2) + '</td><td class="num">' + fmt(b.total) + '</td><td class="num">' + fmt(b.amountPaid) + '</td><td>' + statusBadge(b.status) + "</td>" +
+        (withActions ? '<td><button class="btn small" data-view-bill="' + b.id + '" type="button">View</button> ' +
+          '<button class="btn small" data-edit-bill="' + b.id + '" type="button">Edit</button> ' +
+          (b.status !== "paid" ? '<button class="btn small" data-pay-bill="' + b.id + '" type="button">Pay</button> ' : "") +
+          '<button class="btn small danger" data-del-bill="' + b.id + '" type="button">Delete</button></td>' : "") + "</tr>";
+    }).join("") + "</tbody></table>";
+}
+
+/* ---- Customers ---- */
+function renderCustomers() {
+  var q = ($("custSearch").value || "").toLowerCase();
+  var list = state.customers.filter(function (c) {
+    return !q || (c.name + " " + (c.company || "") + " " + c.meterNo + " " + (c.contact || "")).toLowerCase().includes(q);
+  }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  $("custList").innerHTML = list.length ?
+    '<table class="data"><thead><tr><th>Name</th><th>Company / Dept</th><th>Contact</th><th>Meter No.</th><th>Install date</th><th class="num">Custom rate</th><th class="num">Balance</th><th>Actions</th></tr></thead><tbody>' +
+    list.map(function (c) {
+      return "<tr><td>" + esc(c.name) + "</td><td>" + esc(c.company || "—") + "</td><td>" + esc(c.contact || "—") + "</td><td>" + esc(c.meterNo) + "</td><td>" + esc(c.installDate || "—") + "</td>" +
+        '<td class="num">' + (c.customRate != null ? fmt(c.customRate) + "/unit" : "—") + '</td><td class="num">' + fmt(customerBalance(c.id)) + "</td>" +
+        '<td><button class="btn small" data-edit-cust="' + c.id + '" type="button">Edit</button> <button class="btn small danger" data-del-cust="' + c.id + '" type="button">Delete</button></td></tr>';
+    }).join("") + "</tbody></table>" :
+    '<p class="empty">No customers yet. Add your first customer above.</p>';
+  fillCustomerSelects();
+}
+function fillCustomerSelects() {
+  var opts = state.customers.slice().sort(function (a, b) { return a.name.localeCompare(b.name); })
+    .map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + " — " + esc(c.meterNo) + "</option>"; }).join("");
+  ["wapdaCustomer", "billCustomer"].forEach(function (id) {
+    var el = $(id); if (el) el.innerHTML = opts || '<option value="">(no customers yet)</option>';
+  });
+  var bf = $("billFilterCustomer");
+  if (bf) bf.innerHTML = '<option value="">All customers</option>' + opts;
+}
+
+/* ---- WAPDA ---- */
+function renderWapda() {
+  var fm = $("wapdaFilterMonth").value;
+  var list = state.wapda.filter(function (w) { return !fm || w.month === fm; })
+    .sort(function (a, b) { return (b.month + (b.customerId || "")).localeCompare(a.month + (a.customerId || "")); });
+  $("wapdaList").innerHTML = list.length ?
+    '<table class="data"><thead><tr><th>Month</th><th>Customer</th><th class="num">Prev</th><th class="num">Curr</th><th class="num">Units</th><th class="num">Rate</th><th class="num">Cost</th><th class="num">Daily avg</th><th class="num">Next-mo est.</th><th>Actions</th></tr></thead><tbody>' +
+    list.map(function (w) {
+      var c = computeWapda(w.prevReading, w.currReading, w.rate, w.installDate, w.readingDate);
+      var cust = customerById(w.customerId);
+      return "<tr><td>" + esc(monthLabel(w.month)) + (w.estimated ? ' <span class="badge grey">Est.</span>' : "") + "</td><td>" + esc(cust ? cust.name : "?") + "</td>" +
+        '<td class="num">' + fmtNum(w.prevReading) + '</td><td class="num">' + fmtNum(w.currReading) + '</td><td class="num">' + fmtNum(c.units) + '</td><td class="num">' + fmt(w.rate) + '</td><td class="num">' + fmt(c.cost) + '</td><td class="num">' + (c.dailyAvg != null ? fmtNum(c.dailyAvg) + "/day" : "—") + '</td><td class="num">' + (c.nextEstimate != null ? fmtNum(c.nextEstimate) : "—") + "</td>" +
+        '<td><button class="btn small" data-edit-wapda="' + w.id + '" type="button">Edit</button> <button class="btn small danger" data-del-wapda="' + w.id + '" type="button">Delete</button></td></tr>';
+    }).join("") + "</tbody></table>" :
+    '<p class="empty">No WAPDA records yet.</p>';
+}
+
+/* ---- Generator ---- */
+function renderGenerator() {
+  var list = state.generator.slice().sort(function (a, b) { return b.month.localeCompare(a.month); });
+  $("genList").innerHTML = list.length ?
+    '<table class="data"><thead><tr><th>Month</th><th class="num">Hours</th><th class="num">kWh</th><th class="num">Fuel (L)</th><th class="num">Diesel cost</th><th class="num">Cost / unit</th><th>Note</th><th>Actions</th></tr></thead><tbody>' +
+    list.map(function (g) {
+      var cpu = generatorCostPerUnit(g.dieselCost, g.kwh);
+      return "<tr><td>" + esc(monthLabel(g.month)) + '</td><td class="num">' + fmtNum(g.hours, 1) + '</td><td class="num">' + fmtNum(g.kwh, 0) + '</td><td class="num">' + (g.fuelLiters != null ? fmtNum(g.fuelLiters, 0) : "—") + '</td><td class="num">' + fmt(g.dieselCost) + '</td><td class="num">' + fmt(cpu) + "</td><td>" + esc(g.note || "—") + "</td>" +
+        '<td><button class="btn small" data-edit-gen="' + g.id + '" type="button">Edit</button> <button class="btn small danger" data-del-gen="' + g.id + '" type="button">Delete</button></td></tr>';
+    }).join("") + "</tbody></table>" :
+    '<p class="empty">No generator records yet. Add one per month.</p>';
+}
+
+/* ---- Bills ---- */
+function renderBills() {
+  var fm = $("billFilterMonth").value, fc = $("billFilterCustomer").value;
+  var list = state.bills.filter(function (b) { return (!fm || b.month === fm) && (!fc || b.customerId === fc); });
+  $("billList").innerHTML = list.length ? billsTable(list, true) : '<p class="empty">No bills yet. Create your first dynamic bill above.</p>';
+}
+
+/* ================= BILL FORM LIVE CALCULATION ================= */
+function readBillFormCalc() {
+  var month = $("billMonth").value;
+  if (!month) return null;
+  var p = month.split("-");
+  var custId = $("billCustomer").value;
+  var cust = customerById(custId);
+  var wapdaRate = Number($("billWapdaRate").value);
+  if (!wapdaRate && cust && cust.customRate != null) wapdaRate = cust.customRate;
+  var genRate = Number($("billGenRate").value);
+  if (!genRate) { var g = genRecordFor(month); if (g) genRate = generatorCostPerUnit(g.dieselCost, g.kwh); }
+  var override = $("billOverride").checked ? Number($("billOverrideRate").value) : null;
+  var prevBal = customerBalance(custId, $("billId").value || null);
+  return computeBill({
+    prevReading: $("billPrev").value, currReading: $("billCurr").value,
+    periodStart: $("billPeriodStart").value, periodEnd: $("billPeriodEnd").value,
+    year: Number(p[0]), month: Number(p[1]),
+    genHours: $("billGenHours").value, genRate: genRate, wapdaRate: wapdaRate,
+    overrideRate: override, otherCharges: $("billOther").value, prevBalance: prevBal
+  });
+}
+function updateBillCalc() {
+  var box = $("billCalc");
+  if ($("billForm").hidden) { box.innerHTML = ""; return; }
+  if (!$("billPeriodStart").value || !$("billPeriodEnd").value || $("billPrev").value === "" || $("billCurr").value === "" || !$("billMonth").value) {
+    box.innerHTML = "<p>Fill in the billing month, reading period and readings to see the live projection.</p>"; return;
+  }
+  var c = readBillFormCalc();
+  if (!c || c.periodDays <= 0 || Number($("billCurr").value) < Number($("billPrev").value)) {
+    box.innerHTML = '<p class="msg err">Check the readings and period dates: current reading must be at least the previous reading, and the period end must be on/after the start.</p>'; return;
+  }
+  box.innerHTML = "<table><tbody>" +
+    calcRow("Units in period (" + fmtNum(c.units, 1) + " over " + c.periodDays + " days)", fmtNum(c.dailyAvg, 2) + " / day") +
+    calcRow("Projected full month (" + c.monthDays + " days)", fmtNum(c.totalUnits, 2) + " units") +
+    calcRow("Generator share (" + fmtNum($("billGenHours").value || 0, 1) + " hrs of " + (c.monthDays * 24) + " hrs)", fmtNum(c.genSharePct, 2) + "%") +
+    calcRow("Generator units × " + fmt(c.genRate), fmt(c.genAmount)) +
+    calcRow("WAPDA units × " + fmt(c.wapdaRate), fmt(c.wapdaAmount)) +
+    calcRow("Electricity charges", fmt(c.electricity)) +
+    calcRow("Other charges", fmt(c.otherCharges)) +
+    calcRow("Previous balance", fmt(c.prevBalance)) +
+    '<tr class="total"><td>Total payable</td><td>' + fmt(c.total) + "</td></tr>" +
+    calcRow("Blended rate", fmt(c.blendedRate) + " / unit") +
+    (c.overrideRate ? calcRow("Manual combined-rate override applied", fmt(c.overrideRate) + " / unit") : "") +
+    "</tbody></table>";
+}
+function calcRow(label, value) { return "<tr><td>" + esc(label) + "</td><td>" + esc(value) + "</td></tr>"; }
+
+/* ================= BILL VIEW / PRINT / PDF ================= */
+var currentBillId = null;
+function billHtml(b) {
+  var c = customerById(b.customerId) || { name: "—", meterNo: "—", address: "" };
+  var due = round2(Number(b.total) - Number(b.amountPaid));
+  var rows =
+    billRow("Generator hours run", fmtNum(b.genHours, 1) + " hrs", "") +
+    billRow("Generator units", fmtNum(b.genUnits, 2) + " units", fmt(b.genAmount)) +
+    billRow("Cost per generator unit", fmt(b.genRate), "") +
+    billRow("WAPDA units", fmtNum(b.wapdaUnits, 2) + " units", fmt(b.wapdaAmount)) +
+    billRow("WAPDA rate", fmt(b.wapdaRate) + " / unit", "") +
+    billRow("Total units", fmtNum(b.totalUnits, 2) + " units", fmt(b.electricity)) +
+    billRow("Other charges", "", fmt(b.otherCharges)) +
+    billRow("Previous balance", "", fmt(b.prevBalance)) +
+    billRow("Amount paid", "", "− " + fmt(b.amountPaid));
+  return '<div class="bill-head"><div class="co">FUTURE FASHION PVT LTD</div><div class="city">Lahore</div>' +
+    '<div class="title">ELECTRICITY BILL</div>' + (b.estimated ? '<div class="est">ESTIMATED BILL</div>' : "") + "</div>" +
+    '<div class="bill-meta">' +
+    "<div><b>Billing month:</b> " + esc(monthLabel(b.month)) + "</div>" +
+    '<div class="r"><b>Bill No.:</b> ' + esc(b.billNo) + "</div>" +
+    "<div><b>Customer:</b> " + esc(c.name) + "</div>" +
+    '<div class="r"><b>Sub-meter No.:</b> ' + esc(c.meterNo) + "</div>" +
+    "<div><b>Issue date:</b> " + esc(b.issueDate || "—") + "</div>" +
+    '<div class="r"><b>Payment status:</b> ' + esc(billStatus(b).toUpperCase()) + "</div>" +
+    (c.address ? "<div><b>Address:</b> " + esc(c.address) + "</div>" : "") +
+    "</div>" +
+    '<table class="bill-table"><thead><tr><th>Description</th><th class="num">Detail</th><th class="num">Amount (Rs)</th></tr></thead><tbody>' +
+    rows +
+    '<tr class="grand"><td colspan="2">TOTAL PAYABLE</td><td class="num">' + fmt(due) + "</td></tr>" +
+    "</tbody></table>" +
+    '<div class="bill-foot"><span>Previous reading: ' + fmtNum(b.prevReading, 1) + ' &nbsp;·&nbsp; Current reading: ' + fmtNum(b.currReading, 1) +
+    '</span><span>Blended rate: ' + fmt(round2(Number(b.electricity) / (Number(b.totalUnits) || 1))) + ' / unit</span></div>' +
+    '<p class="bill-note">Please pay by the due date to avoid disconnection. For queries contact Future Fashion Pvt Ltd, Lahore.</p>';
+}
+function billRow(desc, detail, amount) {
+  return "<tr><td>" + esc(desc) + '</td><td class="num">' + esc(detail) + '</td><td class="num">' + esc(amount) + "</td></tr>";
+}
+function openBill(id) {
+  var b = billById(id); if (!b) return;
+  currentBillId = id;
+  $("billPrint").innerHTML = billHtml(b);
+  $("billModal").hidden = false;
+}
+function closeBill() { $("billModal").hidden = true; currentBillId = null; }
+function downloadBillPdf() {
+  var b = billById(currentBillId); if (!b) return;
+  loadJsPdf().then(function () { drawBillPdf(b); }).catch(function () {
+    alert("PDF library did not load (check internet). Use Print instead — save as PDF from the print dialog.");
+  });
+}
+function drawBillPdf(b) {
+  var c = customerById(b.customerId) || { name: "—", meterNo: "—", address: "" };
+  if (!window.jspdf || !window.jspdf.jsPDF) { alert("PDF library did not load. Use Print instead (save as PDF from the print dialog)."); return; }
+  var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+  var W = 210, x = 15, y = 16;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(17);
+  doc.text("FUTURE FASHION PVT LTD", W / 2, y, { align: "center" });
+  y += 6; doc.setFontSize(10); doc.setFont("helvetica", "normal");
+  doc.text("Lahore", W / 2, y, { align: "center" });
+  y += 8; doc.setFontSize(14); doc.setFont("helvetica", "bold");
+  doc.text("ELECTRICITY BILL", W / 2, y, { align: "center" });
+  y += 4; doc.setLineWidth(0.6); doc.line(x, y, W - x, y); y += 8;
+  doc.setFontSize(10); doc.setFont("helvetica", "normal");
+  var left = [["Billing month:", monthLabel(b.month)], ["Customer:", c.name], ["Issue date:", b.issueDate || "—"]];
+  var right = [["Bill No.:", b.billNo], ["Sub-meter No.:", c.meterNo], ["Payment status:", billStatus(b).toUpperCase()]];
+  left.forEach(function (r, i) { doc.text(r[0], x, y + i * 6); doc.setFont("helvetica", "bold"); doc.text(String(r[1]), x + 32, y + i * 6); doc.setFont("helvetica", "normal"); });
+  right.forEach(function (r, i) { doc.text(r[0], 118, y + i * 6); doc.setFont("helvetica", "bold"); doc.text(String(r[1]), 150, y + i * 6); doc.setFont("helvetica", "normal"); });
+  y += 22;
+  var due = round2(Number(b.total) - Number(b.amountPaid));
+  var lines = [
+    ["Generator hours run", fmtNum(b.genHours, 1) + " hrs", ""],
+    ["Generator units", fmtNum(b.genUnits, 2) + " units", fmt(b.genAmount)],
+    ["Cost per generator unit", fmt(b.genRate), ""],
+    ["WAPDA units", fmtNum(b.wapdaUnits, 2) + " units", fmt(b.wapdaAmount)],
+    ["WAPDA rate", fmt(b.wapdaRate) + " / unit", ""],
+    ["Total units", fmtNum(b.totalUnits, 2) + " units", fmt(b.electricity)],
+    ["Other charges", "", fmt(b.otherCharges)],
+    ["Previous balance", "", fmt(b.prevBalance)],
+    ["Amount paid", "", "- " + fmt(b.amountPaid)],
+    ["TOTAL PAYABLE", "", fmt(due)]
+  ];
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+  doc.text("Description", x, y); doc.text("Detail", 128, y, { align: "right" }); doc.text("Amount (Rs)", W - x, y, { align: "right" });
+  y += 2; doc.line(x, y, W - x, y); y += 6; doc.setFont("helvetica", "normal");
+  lines.forEach(function (ln, i) {
+    var bold = i === lines.length - 1;
+    if (bold) doc.setFont("helvetica", "bold");
+    doc.text(ln[0], x, y); doc.text(ln[1], 128, y, { align: "right" }); doc.text(ln[2], W - x, y, { align: "right" });
+    y += 6; if (bold) doc.setFont("helvetica", "normal");
+  });
+  y += 4; doc.setFontSize(9); doc.setTextColor(100);
+  doc.text("Previous reading: " + fmtNum(b.prevReading, 1) + "   |   Current reading: " + fmtNum(b.currReading, 1), x, y);
+  y += 6; doc.text("Blended rate: " + fmt(round2(Number(b.electricity) / (Number(b.totalUnits) || 1))) + " / unit", x, y);
+  y += 8; doc.text("Please pay by the due date to avoid disconnection. For queries contact Future Fashion Pvt Ltd, Lahore.", x, y);
+  doc.save(b.billNo + ".pdf");
+}
+
+/* ================= REPORTS + CSV ================= */
+var lastReport = { name: "report", headers: [], rows: [] };
+function runReport() {
+  var kind = $("repKind").value, mk = $("repMonth").value || currentMonthKey();
+  var out = $("repOut"), headers = [], rows = [], title = "";
+  if (kind === "customer") {
+    title = "Customer-wise bills — " + monthLabel(mk);
+    headers = ["Customer", "Meter No.", "Bill No.", "Units", "WAPDA (Rs)", "Generator (Rs)", "Total (Rs)", "Paid (Rs)", "Status"];
+    rows = monthBills(mk).map(function (b) { var c = customerById(b.customerId) || {}; return [c.name || "?", c.meterNo || "", b.billNo, fmtNum(b.totalUnits, 2), fmtNum(b.wapdaAmount), fmtNum(b.genAmount), fmtNum(b.total), fmtNum(b.amountPaid), b.status]; });
+  } else if (kind === "monthly") {
+    title = "Monthly consumption";
+    headers = ["Month", "Bills", "Units", "WAPDA units", "Generator units", "Total cost (Rs)"];
+    var months = Array.from(new Set(state.bills.map(function (b) { return b.month; }))).sort();
+    rows = months.map(function (m) { var bs = monthBills(m); return [monthLabel(m), bs.length, fmtNum(bs.reduce(function (s, b) { return s + Number(b.totalUnits); }, 0), 2), fmtNum(bs.reduce(function (s, b) { return s + Number(b.wapdaUnits); }, 0), 2), fmtNum(bs.reduce(function (s, b) { return s + Number(b.genUnits); }, 0), 2), fmtNum(bs.reduce(function (s, b) { return s + Number(b.total); }, 0))]; });
+  } else if (kind === "wapda") {
+    title = "WAPDA cost — " + monthLabel(mk);
+    headers = ["Customer", "Month", "Units", "Rate (Rs)", "Cost (Rs)"];
+    rows = state.wapda.filter(function (w) { return w.month === mk; }).map(function (w) { var c = computeWapda(w.prevReading, w.currReading, w.rate, w.installDate, w.readingDate); var cust = customerById(w.customerId) || {}; return [cust.name || "?", monthLabel(w.month), fmtNum(c.units), fmtNum(w.rate), fmtNum(c.cost)]; });
+    monthBills(mk).forEach(function (b) { var cust = customerById(b.customerId) || {}; rows.push([cust.name || "?", monthLabel(b.month) + " (bill " + b.billNo + ")", fmtNum(b.wapdaUnits, 2), fmtNum(b.wapdaRate), fmtNum(b.wapdaAmount)]); });
+  } else if (kind === "generator") {
+    title = "Generator cost — " + monthLabel(mk);
+    headers = ["Month", "Hours", "kWh", "Fuel (L)", "Diesel cost (Rs)", "Cost/unit (Rs)"];
+    rows = state.generator.filter(function (g) { return !mk || g.month === mk; }).map(function (g) { return [monthLabel(g.month), fmtNum(g.hours, 1), fmtNum(g.kwh, 0), g.fuelLiters != null ? fmtNum(g.fuelLiters, 0) : "", fmtNum(g.dieselCost), fmtNum(generatorCostPerUnit(g.dieselCost, g.kwh))]; });
+  } else if (kind === "payments") {
+    title = "Payment history";
+    headers = ["Date", "Bill No.", "Customer", "Method", "Amount (Rs)", "Note"];
+    rows = state.payments.slice().sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); }).map(function (p) { var b = billById(p.billId); var cust = b ? customerById(b.customerId) : null; return [p.date || "", b ? b.billNo : "?", cust ? cust.name : "?", p.method || "", fmtNum(p.amount), p.note || ""]; });
+  } else if (kind === "outstanding") {
+    title = "Outstanding bills";
+    headers = ["Bill No.", "Month", "Customer", "Total (Rs)", "Paid (Rs)", "Outstanding (Rs)", "Status"];
+    rows = state.bills.filter(function (b) { return b.status !== "paid"; }).map(function (b) { var cust = customerById(b.customerId) || {}; return [b.billNo, monthLabel(b.month), cust.name || "?", fmtNum(b.total), fmtNum(b.amountPaid), fmtNum(round2(Number(b.total) - Number(b.amountPaid))), b.status]; });
+  } else if (kind === "comparison") {
+    title = "Monthly cost comparison";
+    headers = ["Month", "WAPDA cost (Rs)", "Generator cost (Rs)", "Electricity (Rs)", "Other (Rs)", "Total (Rs)", "Blended (Rs/unit)"];
+    var months2 = Array.from(new Set(state.bills.map(function (b) { return b.month; }))).sort();
+    rows = months2.map(function (m) { var bs = monthBills(m); var w = bs.reduce(function (s, b) { return s + Number(b.wapdaAmount); }, 0), g = bs.reduce(function (s, b) { return s + Number(b.genAmount); }, 0), e = bs.reduce(function (s, b) { return s + Number(b.electricity == null ? Number(b.wapdaAmount) + Number(b.genAmount) : b.electricity); }, 0), o = bs.reduce(function (s, b) { return s + Number(b.otherCharges); }, 0), t = bs.reduce(function (s, b) { return s + Number(b.total); }, 0), u = bs.reduce(function (s, b) { return s + Number(b.totalUnits); }, 0); return [monthLabel(m), fmtNum(w), fmtNum(g), fmtNum(e), fmtNum(o), fmtNum(t), u > 0 ? fmtNum(e / u) : "—"]; });
+  }
+  lastReport = { name: title.replace(/[^A-Za-z0-9]+/g, "_").toLowerCase(), headers: headers, rows: rows };
+  out.innerHTML = "<h3>" + esc(title) + "</h3>" + (rows.length ?
+    '<table class="data"><thead><tr>' + headers.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (cell, i) { return '<td class="' + (i > 0 && /Rs|Units|Cost|Amount|Outstanding|Total|Blended|Hours|kWh|Fuel/.test(headers[i]) ? "num" : "") + '">' + esc(cell) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>" :
+    '<p class="empty">No data for this report yet.</p>');
+}
+/* NOTE: CSV export, backup and restore live in export-utils.js, loaded
+   lazily on first use (see loadExportUtils) — not in the initial bundle. */
+function renderAll() { renderDashboard(); renderCustomers(); renderWapda(); renderGenerator(); renderBills(); runReport(); }
+
+/* ================= EVENT WIRING + INIT (browser only) ================= */
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", init);
+
+  function init() {
+    loadLocal();
+    /* Connection banner: empty config = local-only mode, never a crash. */
+    if (!supabaseClient) {
+      $("sbBanner").hidden = false;
+      $("connBadge").textContent = "Supabase not connected yet";
+      $("connBadge").className = "badge warn";
+    } else {
+      $("connBadge").textContent = "Supabase configured — syncing…";
+      $("connBadge").className = "badge grey";
+      loadFromSupabase().then(function (ok) {
+        if (ok) { saveLocal(); renderAll(); $("connBadge").textContent = "Supabase connected"; $("connBadge").className = "badge ok"; }
+        else { $("connBadge").textContent = "Supabase configured — local mode (tables missing?)"; $("connBadge").className = "badge warn"; $("sbBanner").hidden = false; $("sbBanner").innerHTML = "<strong>Supabase is configured but the tables could not be read.</strong> Run the project SQL in Supabase first. Data is stored locally in this browser meanwhile."; }
+      });
+    }
+    var cm = currentMonthKey();
+    ["dashMonth", "repMonth"].forEach(function (id) { $(id).value = cm; });
+    $("wapdaFilterMonth").value = ""; $("billFilterMonth").value = "";
+
+    /* Tabs */
+    $("tabs").addEventListener("click", function (e) {
+      var b = e.target.closest(".tab"); if (b) showTab(b.dataset.tab);
+    });
+
+    /* ---- Customers ---- */
+    $("addCustomerBtn").addEventListener("click", function () { openCustForm(null); });
+    $("custCancel").addEventListener("click", function () { $("custForm").hidden = true; });
+    $("custSearch").addEventListener("input", renderCustomers);
+    $("custForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      try {
+        saveCustomer({
+          id: $("custId").value || null, name: $("custName").value.trim(),
+          company: $("custCompany").value.trim(), contact: $("custContact").value.trim(),
+          meterNo: $("custMeter").value.trim(), installDate: $("custInstall").value,
+          address: $("custAddress").value.trim(),
+          customRate: $("custRate").value === "" ? null : Number($("custRate").value)
+        });
+        $("custMsg").textContent = "Customer saved."; $("custMsg").className = "msg ok";
+        $("custForm").hidden = true; renderCustomers();
+      } catch (err) { $("custMsg").textContent = err.message; $("custMsg").className = "msg err"; }
+    });
+
+    /* ---- WAPDA ---- */
+    $("addWapdaBtn").addEventListener("click", function () { openWapdaForm(null); });
+    $("wapdaCancel").addEventListener("click", function () { $("wapdaForm").hidden = true; });
+    $("wapdaFilterMonth").addEventListener("change", renderWapda);
+    $("wapdaClearFilter").addEventListener("click", function () { $("wapdaFilterMonth").value = ""; renderWapda(); });
+    ["wapdaPrev", "wapdaCurr", "wapdaRate", "wapdaInstall", "wapdaReadingDate"].forEach(function (id) {
+      $(id).addEventListener("input", updateWapdaCalc);
+    });
+    $("wapdaForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      try {
+        if (Number($("wapdaCurr").value) < Number($("wapdaPrev").value)) throw new Error("Current reading must be at least the previous reading.");
+        saveWapda({
+          id: $("wapdaId").value || null, customerId: $("wapdaCustomer").value, month: $("wapdaMonth").value,
+          prevReading: Number($("wapdaPrev").value), currReading: Number($("wapdaCurr").value),
+          rate: Number($("wapdaRate").value), installDate: $("wapdaInstall").value,
+          readingDate: $("wapdaReadingDate").value, estimated: $("wapdaEstimated").checked
+        });
+        $("wapdaMsg").textContent = "WAPDA record saved."; $("wapdaMsg").className = "msg ok";
+        $("wapdaForm").hidden = true; renderWapda();
+      } catch (err) { $("wapdaMsg").textContent = err.message; $("wapdaMsg").className = "msg err"; }
+    });
+
+    /* ---- Generator ---- */
+    $("addGenBtn").addEventListener("click", function () { openGenForm(null); });
+    $("genCancel").addEventListener("click", function () { $("genForm").hidden = true; });
+    ["genHours", "genKwh", "genCost"].forEach(function (id) { $(id).addEventListener("input", updateGenCalc); });
+    $("genForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      try {
+        saveGenerator({
+          id: $("genId").value || null, month: $("genMonth").value,
+          hours: Number($("genHours").value), kwh: Number($("genKwh").value),
+          fuelLiters: $("genFuel").value === "" ? null : Number($("genFuel").value),
+          dieselCost: Number($("genCost").value), note: $("genNote").value.trim()
+        });
+        $("genMsg").textContent = "Generator record saved."; $("genMsg").className = "msg ok";
+        $("genForm").hidden = true; renderGenerator();
+      } catch (err) { $("genMsg").textContent = err.message; $("genMsg").className = "msg err"; }
+    });
+
+    /* ---- Bills ---- */
+    $("newBillBtn").addEventListener("click", function () { openBillForm(null); });
+    $("billCancel").addEventListener("click", function () { $("billForm").hidden = true; });
+    $("billFilterMonth").addEventListener("change", renderBills);
+    $("billFilterCustomer").addEventListener("change", renderBills);
+    $("billClearFilter").addEventListener("click", function () { $("billFilterMonth").value = ""; $("billFilterCustomer").value = ""; renderBills(); });
+    ["billCustomer", "billMonth", "billPeriodStart", "billPeriodEnd", "billPrev", "billCurr", "billWapdaRate", "billGenHours", "billGenRate", "billOther", "billOverride", "billOverrideRate"].forEach(function (id) {
+      $(id).addEventListener("input", function () { if (id === "billCustomer" || id === "billMonth") prefillBillForm(); updateBillCalc(); });
+      $(id).addEventListener("change", function () { if (id === "billCustomer" || id === "billMonth") prefillBillForm(); updateBillCalc(); });
+    });
+    $("billOverride").addEventListener("change", function () { $("billOverrideRate").disabled = !$("billOverride").checked; updateBillCalc(); });
+    $("billForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      try {
+        var custId = $("billCustomer").value;
+        var newName = $("billNewCustomer").value.trim();
+        if (!custId && !newName) throw new Error("Select a customer or enter a new customer name.");
+        if (newName) {
+          var meter = $("billNewMeter").value.trim();
+          if (!meter) throw new Error("Enter the sub-meter number for the new customer.");
+          custId = saveCustomer({ id: null, name: newName, company: "", contact: "", meterNo: meter, installDate: $("billPeriodStart").value, address: "", customRate: null }).id;
+          fillCustomerSelects(); $("billCustomer").value = custId;
+        }
+        var calc = readBillFormCalc();
+        if (!calc) throw new Error("Fill in the billing month first.");
+        if (calc.periodDays <= 0) throw new Error("Reading period end must be on/after the start.");
+        if (Number($("billCurr").value) < Number($("billPrev").value)) throw new Error("Current reading must be at least the previous reading.");
+        var b = saveBill({
+          id: $("billId").value || null, customerId: custId, month: $("billMonth").value,
+          periodStart: $("billPeriodStart").value, periodEnd: $("billPeriodEnd").value,
+          prevReading: Number($("billPrev").value), currReading: Number($("billCurr").value),
+          totalUnits: calc.totalUnits, wapdaUnits: calc.wapdaUnits, genUnits: calc.genUnits,
+          genHours: Number($("billGenHours").value) || 0,
+          wapdaRate: calc.wapdaRate, genRate: calc.genRate,
+          wapdaAmount: calc.wapdaAmount, genAmount: calc.genAmount,
+          electricity: calc.electricity, otherCharges: calc.otherCharges,
+          prevBalance: calc.prevBalance, total: calc.total,
+          estimated: $("billEstimated").checked
+        }, calc);
+        $("billMsg").textContent = "Bill " + b.billNo + " saved — " + fmt(b.total) + "."; $("billMsg").className = "msg ok";
+        $("billForm").hidden = true; renderBills(); renderDashboard(); openBill(b.id);
+      } catch (err) { $("billMsg").textContent = err.message; $("billMsg").className = "msg err"; }
+    });
+
+    /* ---- Payments ---- */
+    $("paySave").addEventListener("click", function () {
+      try {
+        recordPayment($("payBillId").value, Number($("payAmount").value), $("payDate").value, $("payMethod").value, $("payNote").value.trim());
+        $("payMsg").textContent = "Payment recorded."; $("payMsg").className = "msg ok";
+        $("payBox").hidden = true; renderBills(); renderDashboard();
+      } catch (err) { $("payMsg").textContent = err.message; $("payMsg").className = "msg err"; }
+    });
+    $("payCancel").addEventListener("click", function () { $("payBox").hidden = true; });
+
+    /* ---- Bill modal ---- */
+    $("billCloseBtn").addEventListener("click", closeBill);
+    $("billModal").addEventListener("click", function (e) { if (e.target === $("billModal")) closeBill(); });
+    $("billPrintBtn").addEventListener("click", function () { window.print(); });
+    $("billPdfBtn").addEventListener("click", downloadBillPdf);
+
+    /* ---- Reports / backup ---- */
+    $("repRun").addEventListener("click", runReport);
+    $("repKind").addEventListener("change", runReport);
+    $("repMonth").addEventListener("change", runReport);
+    $("repCsv").addEventListener("click", function () {
+      loadExportUtils().then(function (x) { x.exportCsv(); }).catch(function (e) { alert(e.message); });
+    });
+    $("backupBtn").addEventListener("click", function () {
+      loadExportUtils().then(function (x) { x.backupJson(); }).catch(function (e) { alert(e.message); });
+    });
+    $("restoreFile").addEventListener("change", function (e) {
+      if (e.target.files[0]) { var f = e.target.files[0]; loadExportUtils().then(function (x) { x.restoreJson(f); }).catch(function (err) { alert(err.message); }); }
+      e.target.value = "";
+    });
+
+    /* ---- Delegated row actions ---- */
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest("[data-edit-cust],[data-del-cust],[data-edit-wapda],[data-del-wapda],[data-edit-gen],[data-del-gen],[data-view-bill],[data-edit-bill],[data-del-bill],[data-pay-bill]");
+      if (!t) return;
+      try {
+        if (t.dataset.editCust) openCustForm(t.dataset.editCust);
+        else if (t.dataset.delCust) { if (confirm("Delete this customer?")) { deleteCustomer(t.dataset.delCust); renderCustomers(); } }
+        else if (t.dataset.editWapda) openWapdaForm(t.dataset.editWapda);
+        else if (t.dataset.delWapda) { if (confirm("Delete this WAPDA record?")) { deleteWapda(t.dataset.delWapda); renderWapda(); } }
+        else if (t.dataset.editGen) openGenForm(t.dataset.editGen);
+        else if (t.dataset.delGen) { if (confirm("Delete this generator record?")) { deleteGenerator(t.dataset.delGen); renderGenerator(); } }
+        else if (t.dataset.viewBill) openBill(t.dataset.viewBill);
+        else if (t.dataset.editBill) openBillForm(t.dataset.editBill);
+        else if (t.dataset.delBill) { if (confirm("Delete this bill and its payments?")) { deleteBill(t.dataset.delBill); renderBills(); renderDashboard(); } }
+        else if (t.dataset.payBill) openPayBox(t.dataset.payBill);
+      } catch (err) { alert(err.message); }
+    });
+
+    renderAll();
+  }
+
+  function openCustForm(id) {
+    var c = id ? customerById(id) : null;
+    $("custFormTitle").textContent = c ? "Edit Customer" : "New Customer";
+    $("custId").value = c ? c.id : "";
+    $("custName").value = c ? c.name : ""; $("custCompany").value = c ? c.company || "" : "";
+    $("custContact").value = c ? c.contact || "" : ""; $("custMeter").value = c ? c.meterNo : "";
+    $("custInstall").value = c ? c.installDate || "" : ""; $("custAddress").value = c ? c.address || "" : "";
+    $("custRate").value = c && c.customRate != null ? c.customRate : "";
+    $("custMsg").textContent = ""; $("custForm").hidden = false; $("custForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function openWapdaForm(id) {
+    fillCustomerSelects();
+    var w = id ? state.wapda.find(function (r) { return r.id === id; }) : null;
+    $("wapdaFormTitle").textContent = w ? "Edit WAPDA Record" : "New WAPDA Record";
+    $("wapdaId").value = w ? w.id : "";
+    $("wapdaCustomer").value = w ? w.customerId : ($("wapdaCustomer").value || "");
+    $("wapdaMonth").value = w ? w.month : currentMonthKey();
+    $("wapdaPrev").value = w ? w.prevReading : ""; $("wapdaCurr").value = w ? w.currReading : "";
+    $("wapdaRate").value = w ? w.rate : 50;
+    $("wapdaInstall").value = w ? w.installDate || "" : ""; $("wapdaReadingDate").value = w ? w.readingDate || "" : todayISO();
+    $("wapdaEstimated").checked = w ? !!w.estimated : false;
+    $("wapdaMsg").textContent = ""; $("wapdaForm").hidden = false; updateWapdaCalc();
+    $("wapdaForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function updateWapdaCalc() {
+    var box = $("wapdaCalc");
+    var prev = Number($("wapdaPrev").value), curr = Number($("wapdaCurr").value), rate = Number($("wapdaRate").value);
+    if (isNaN(prev) || isNaN(curr) || curr < prev) { box.innerHTML = ""; return; }
+    var c = computeWapda(prev, curr, rate, $("wapdaInstall").value, $("wapdaReadingDate").value);
+    box.innerHTML = "<table><tbody>" +
+      calcRow("Units", fmtNum(c.units, 2)) + calcRow("Cost", fmt(c.cost)) +
+      (c.dailyAvg != null ? calcRow("Daily average (" + c.periodDays + " days)", fmtNum(c.dailyAvg, 2) + " / day") + calcRow("Next-month estimate", fmtNum(c.nextEstimate, 2) + " units") : "") +
+      "</tbody></table>";
+  }
+  function openGenForm(id) {
+    var g = id ? state.generator.find(function (r) { return r.id === id; }) : null;
+    $("genFormTitle").textContent = g ? "Edit Generator Record" : "New Generator Record";
+    $("genId").value = g ? g.id : "";
+    $("genMonth").value = g ? g.month : currentMonthKey();
+    $("genHours").value = g ? g.hours : ""; $("genKwh").value = g ? g.kwh : "";
+    $("genFuel").value = g && g.fuelLiters != null ? g.fuelLiters : ""; $("genCost").value = g ? g.dieselCost : "";
+    $("genNote").value = g ? g.note || "" : "";
+    $("genMsg").textContent = ""; $("genForm").hidden = false; updateGenCalc();
+    $("genForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function updateGenCalc() {
+    var box = $("genCalc");
+    var kwh = Number($("genKwh").value), cost = Number($("genCost").value);
+    if (!kwh || !cost) { box.innerHTML = ""; return; }
+    box.innerHTML = "<table><tbody>" + calcRow("Cost per unit", fmt(generatorCostPerUnit(cost, kwh))) + "</tbody></table>";
+  }
+  function openBillForm(id) {
+    fillCustomerSelects();
+    var b = id ? billById(id) : null;
+    $("billFormTitle").textContent = b ? "Edit Bill " + b.billNo : "New Bill — dynamic projection";
+    $("billId").value = b ? b.id : "";
+    $("billCustomer").value = b ? b.customerId : ($("billCustomer").value || "");
+    $("billNewCustomer").value = ""; $("billNewMeter").value = "";
+    $("billMonth").value = b ? b.month : currentMonthKey();
+    $("billPeriodStart").value = b ? b.periodStart || "" : "";
+    $("billPeriodEnd").value = b ? b.periodEnd || "" : todayISO();
+    $("billPrev").value = b ? b.prevReading : "";
+    $("billCurr").value = b ? b.currReading : "";
+    $("billWapdaRate").value = b ? b.wapdaRate : 50;
+    $("billGenHours").value = b ? b.genHours : "";
+    $("billGenRate").value = b ? b.genRate : "";
+    $("billOther").value = b ? b.otherCharges : 0;
+    $("billEstimated").checked = b ? !!b.estimated : false;
+    $("billOverride").checked = false; $("billOverrideRate").value = ""; $("billOverrideRate").disabled = true;
+    $("billMsg").textContent = ""; $("billForm").hidden = false;
+    prefillBillForm(); updateBillCalc();
+    $("billForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function prefillBillForm() {
+    if ($("billId").value) return; // never overwrite an edit in progress
+    var cust = customerById($("billCustomer").value);
+    var month = $("billMonth").value || currentMonthKey();
+    if (cust) {
+      if ($("billPrev").value === "") $("billPrev").value = lastReadingFor(cust.id) || 0;
+      if (cust.customRate != null && !$("billWapdaRate").dataset.touched) $("billWapdaRate").value = cust.customRate;
+    }
+    var g = genRecordFor(month);
+    if (g) {
+      if ($("billGenHours").value === "") $("billGenHours").value = g.hours;
+      if ($("billGenRate").value === "") $("billGenRate").value = round2(generatorCostPerUnit(g.dieselCost, g.kwh));
+    }
+    if (!$("billPeriodStart").value) {
+      var d = new Date(month + "-01T00:00:00");
+      $("billPeriodStart").value = d.toISOString().slice(0, 10);
+    }
+  }
+  function openPayBox(billId) {
+    var b = billById(billId); if (!b) return;
+    $("payBillId").value = b.id;
+    $("payBillNo").value = b.billNo + " — outstanding " + fmt(round2(Number(b.total) - Number(b.amountPaid)));
+    $("payAmount").value = round2(Number(b.total) - Number(b.amountPaid));
+    $("payDate").value = todayISO(); $("payNote").value = "";
+    $("payMsg").textContent = ""; $("payBox").hidden = false;
+    $("payBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
