@@ -465,11 +465,11 @@ function renderDashboard() {
   var mx = $("dashMix");
   if (!mix) { mx.innerHTML = ""; }
   else {
-    mx.innerHTML = '<div class="card"><h3>Supply mix' + (mixMonth !== mk ? ' — ' + esc(monthLabel(mixMonth)) : '') + '</h3>' +
-      '<div class="mix-bar"><div class="mix-wapda" style="width:' + mix.wapdaPct + '%"></div><div class="mix-gen" style="width:' + mix.genPct + '%"></div></div>' +
+    mx.innerHTML = '<div class="card"><div class="mix-head"><h3>Supply mix' + (mixMonth !== mk ? ' — ' + esc(monthLabel(mixMonth)) : '') + '</h3>' +
+      (mixMonth !== mk ? '<span class="mix-tag">latest month</span>' : '') + '</div>' +
+      '<div class="mix-bar"><div class="mix-wapda" style="width:' + mix.wapdaPct + '%">' + (mix.wapdaPct >= 10 ? '<span>' + mix.wapdaPct + '%</span>' : '') + '</div><div class="mix-gen" style="width:' + mix.genPct + '%">' + (mix.genPct >= 10 ? '<span>' + mix.genPct + '%</span>' : '') + '</div></div>' +
       '<div class="mix-legend"><span><span class="mix-dot" style="background:var(--navy)"></span>WAPDA <b>' + fmtNum(mix.wapda, 2) + ' units</b> · ' + mix.wapdaPct + '%</span>' +
-      '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span></div>' +
-      (mixMonth !== mk ? '<p class="mix-note">Latest month with data</p>' : '') + '</div>';
+      '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span></div></div>';
   }
   /* Monthly cost trend chart (all months with bills — not month-scoped, so
      it also shows when the selected month has no bills yet). */

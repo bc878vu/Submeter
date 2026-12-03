@@ -87,14 +87,20 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .month-pick{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#334155}
 .month-pick input[type=month]{width:auto;margin:0;padding:8px 10px;min-height:38px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:13.5px;background:#fff;color:var(--text)}
 .month-pick input[type=month]:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
-/* Dashboard supply-mix bar: WAPDA (navy) vs generator (amber) unit split. */
-.mix-bar{height:12px;border-radius:999px;overflow:hidden;display:flex;background:#e2e8f0;margin:10px 0 8px}
+/* Dashboard supply-mix bar: graph-style — % labels inside the segments,
+   animated grow on render, compact title row with a "latest month" tag. */
+.mix-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mix-head h3{margin:0}
+.mix-tag{font-size:11px;color:var(--muted);background:#f1f5f9;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.mix-bar{height:20px;border-radius:999px;overflow:hidden;display:flex;background:#e2e8f0;margin:8px 0 6px}
+.mix-wapda,.mix-gen{display:flex;align-items:center;justify-content:center;transform-origin:left;animation:mixgrow .45s ease}
+.mix-wapda span,.mix-gen span{color:#fff;font-size:11px;font-weight:700;white-space:nowrap}
+@keyframes mixgrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .mix-wapda{background:var(--navy)}
 .mix-gen{background:var(--amber)}
-.mix-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.mix-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .mix-legend b{color:var(--text);font-variant-numeric:tabular-nums}
 .mix-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
-.mix-note{font-size:12px;color:var(--muted);margin:6px 0 0}
 /* Dashboard: supply-mix card fully filled (light sky). */
 #dashMix .card{background:#eef6ff}
 /* Dashboard bills list: clean two-line rows (bill no. + customer · month on
