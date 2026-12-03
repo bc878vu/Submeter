@@ -44,7 +44,10 @@
     <div class="row between">
       <h2>Dashboard</h2>
       <label class="month-pick">Month
-        <select id="dashMonth"></select>
+        <span class="month-pick-group">
+          <select id="dashMonth"></select>
+          <select id="dashYear"></select>
+        </span>
       </label>
     </div>
     <div class="cards" id="dashCards"></div>
@@ -219,7 +222,7 @@
     <h2>Reports</h2>
     <div class="card">
       <div class="row rep-controls">
-        <label class="filter-field"><span>Month</span><input type="month" id="repMonth" class="input"></label>
+        <label class="filter-field"><span>Month</span><span class="month-pick-group"><select id="repMonth" class="input"></select><select id="repYear" class="input"></select></span></label>
         <label class="filter-field"><span>Report</span>
           <select id="repKind" class="input">
             <option value="customer">Customer-wise bills</option>

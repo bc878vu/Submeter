@@ -445,39 +445,57 @@ function supplyMixAll() {
     wapdaPct: Math.round(w / total * 1000) / 10, genPct: Math.round(g / total * 1000) / 10 };
 }
 
-/* Shift a "YYYY-MM" key by n months (pure string maths — no Date, so no
-   timezone day-shift). */
-function addMonths(key, n) {
-  var y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n;
-  y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
-  return y + "-" + String(m + 1).padStart(2, "0");
+/* Years that have data (bills, WAPDA or generator records), plus the
+   current year ±1 so any nearby year is always pickable. */
+function dataYears() {
+  var ys = {};
+  state.bills.forEach(function (b) { ys[b.month.slice(0, 4)] = true; });
+  state.wapda.forEach(function (w) { ys[w.month.slice(0, 4)] = true; });
+  state.generator.forEach(function (g) { ys[g.month.slice(0, 4)] = true; });
+  var cy = Number(currentMonthKey().slice(0, 4));
+  [cy - 1, cy, cy + 1].forEach(function (y) { ys[String(y)] = true; });
+  return Object.keys(ys).sort();
 }
 
-/* Dashboard month selector: "All months" on top, then one month at a time
-   as before (current month ±12, extended to cover any month that has
-   data). Rebuilt on every Dashboard render so new data months appear;
-   the current selection is preserved. */
-function fillDashMonthOptions() {
-  var sel = $("dashMonth");
-  if (!sel || sel.tagName !== "SELECT") return;
-  var cur = sel.value;
-  var cm = currentMonthKey();
-  var months = state.bills.map(function (b) { return b.month; })
-    .concat(state.wapda.map(function (w) { return w.month; }))
-    .concat(state.generator.map(function (g) { return g.month; }));
-  var start = addMonths(cm, -12), end = addMonths(cm, 12);
-  if (months.length) {
-    var sorted = months.slice().sort();
-    if (sorted[0] < start) start = sorted[0];
-    if (sorted[sorted.length - 1] > end) end = sorted[sorted.length - 1];
-  }
+/* Compact date picker: one Month select (All months + Jan..Dec) and one
+   Year select. The pair replaces the old 25-row month list — both lists
+   stay short on any screen. A picker's value is "all" or "YYYY-MM". */
+var MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function fillMonthPicker(monthSel, yearSel) {
+  var mSel = $(monthSel), ySel = $(yearSel);
+  if (!mSel || !ySel) return;
+  var curKey = pickerKey(monthSel, yearSel);
   var html = '<option value="all">All months</option>';
-  for (var k = start; k <= end; k = addMonths(k, 1)) {
-    html += '<option value="' + k + '">' + esc(monthLabel(k)) + '</option>';
+  MONTH_NAMES.forEach(function (name, i) {
+    html += '<option value="' + String(i + 1).padStart(2, "0") + '">' + name + '</option>';
+  });
+  mSel.innerHTML = html;
+  ySel.innerHTML = dataYears().map(function (y) { return '<option value="' + y + '">' + y + '</option>'; }).join("");
+  setPicker(monthSel, yearSel, curKey);
+}
+
+function setPicker(monthSel, yearSel, key) {
+  var mSel = $(monthSel), ySel = $(yearSel);
+  if (!mSel || !ySel) return;
+  if (!key || key === "all") {
+    mSel.value = "all";
+  } else {
+    mSel.value = key.slice(5, 7);
+    if (!mSel.value) mSel.value = "01";
+    ySel.value = key.slice(0, 4);
+    if (!ySel.value) ySel.value = currentMonthKey().slice(0, 4);
   }
-  sel.innerHTML = html;
-  sel.value = cur || cm;
-  if (!sel.value) sel.value = cm; // preserved value fell outside the range
+  ySel.disabled = (mSel.value === "all"); // year is meaningless for All months
+}
+
+function pickerKey(monthSel, yearSel) {
+  var mSel = $(monthSel), ySel = $(yearSel);
+  if (!mSel || !ySel) return currentMonthKey();
+  if (mSel.value === "all") return "all";
+  var m = mSel.value || currentMonthKey().slice(5, 7);
+  var y = ySel.value || currentMonthKey().slice(0, 4);
+  return y + "-" + m;
 }
 
 /* Skeleton shimmer for the Dashboard while the first cloud sync runs.
@@ -491,8 +509,8 @@ function showDashboardSkeleton() {
 }
 
 function renderDashboard() {
-  fillDashMonthOptions();
-  var mk = $("dashMonth").value || currentMonthKey();
+  fillMonthPicker("dashMonth", "dashYear");
+  var mk = pickerKey("dashMonth", "dashYear");
   var isAll = mk === "all";
   var bills = isAll ? state.bills.slice() : monthBills(mk);
   var totalUnits = bills.reduce(function (s, b) { return s + (Number(b.totalUnits) || 0); }, 0);
@@ -891,26 +909,28 @@ function drawBillPdf(b) {
 /* ================= REPORTS + CSV ================= */
 var lastReport = { name: "report", headers: [], rows: [] };
 function runReport() {
-  var kind = $("repKind").value, mk = $("repMonth").value || currentMonthKey();
+  fillMonthPicker("repMonth", "repYear");
+  var kind = $("repKind").value, mk = pickerKey("repMonth", "repYear");
+  var isAll = mk === "all", monthName = isAll ? "All months" : monthLabel(mk);
   var out = $("repOut"), headers = [], rows = [], title = "";
   if (kind === "customer") {
-    title = "Customer-wise bills — " + monthLabel(mk);
+    title = "Customer-wise bills — " + monthName;
     headers = ["Customer", "Meter No.", "Bill No.", "Units", "WAPDA (Rs)", "Generator (Rs)", "Total (Rs)", "Paid (Rs)", "Status"];
-    rows = monthBills(mk).map(function (b) { var c = customerById(b.customerId) || {}; return [c.name || "?", c.meterNo || "", b.billNo, fmtNum(b.totalUnits, 2), fmtNum(b.wapdaAmount), fmtNum(b.genAmount), fmtNum(b.total), fmtNum(b.amountPaid), b.status]; });
+    rows = (isAll ? state.bills.slice() : monthBills(mk)).map(function (b) { var c = customerById(b.customerId) || {}; return [c.name || "?", c.meterNo || "", b.billNo, fmtNum(b.totalUnits, 2), fmtNum(b.wapdaAmount), fmtNum(b.genAmount), fmtNum(b.total), fmtNum(b.amountPaid), b.status]; });
   } else if (kind === "monthly") {
     title = "Monthly consumption";
     headers = ["Month", "Bills", "Units", "WAPDA units", "Generator units", "Total cost (Rs)"];
     var months = Array.from(new Set(state.bills.map(function (b) { return b.month; }))).sort();
     rows = months.map(function (m) { var bs = monthBills(m); return [monthLabel(m), bs.length, fmtNum(bs.reduce(function (s, b) { return s + Number(b.totalUnits); }, 0), 2), fmtNum(bs.reduce(function (s, b) { return s + Number(b.wapdaUnits); }, 0), 2), fmtNum(bs.reduce(function (s, b) { return s + Number(b.genUnits); }, 0), 2), fmtNum(bs.reduce(function (s, b) { return s + Number(b.total); }, 0))]; });
   } else if (kind === "wapda") {
-    title = "WAPDA cost — " + monthLabel(mk);
+    title = "WAPDA cost — " + monthName;
     headers = ["Customer", "Month", "Units", "Rate (Rs)", "Cost (Rs)"];
-    rows = state.wapda.filter(function (w) { return w.month === mk; }).map(function (w) { var c = computeWapda(w.prevReading, w.currReading, w.rate, w.installDate, w.readingDate); var cust = customerById(w.customerId) || {}; return [cust.name || "?", monthLabel(w.month), fmtNum(c.units), fmtNum(w.rate), fmtNum(c.cost)]; });
-    monthBills(mk).forEach(function (b) { var cust = customerById(b.customerId) || {}; rows.push([cust.name || "?", monthLabel(b.month) + " (bill " + b.billNo + ")", fmtNum(b.wapdaUnits, 2), fmtNum(b.wapdaRate), fmtNum(b.wapdaAmount)]); });
+    rows = state.wapda.filter(function (w) { return isAll || w.month === mk; }).map(function (w) { var c = computeWapda(w.prevReading, w.currReading, w.rate, w.installDate, w.readingDate); var cust = customerById(w.customerId) || {}; return [cust.name || "?", monthLabel(w.month), fmtNum(c.units), fmtNum(w.rate), fmtNum(c.cost)]; });
+    (isAll ? state.bills.slice() : monthBills(mk)).forEach(function (b) { var cust = customerById(b.customerId) || {}; rows.push([cust.name || "?", monthLabel(b.month) + " (bill " + b.billNo + ")", fmtNum(b.wapdaUnits, 2), fmtNum(b.wapdaRate), fmtNum(b.wapdaAmount)]); });
   } else if (kind === "generator") {
-    title = "Generator cost — " + monthLabel(mk);
+    title = "Generator cost — " + monthName;
     headers = ["Month", "Hours", "kWh", "Fuel (L)", "Diesel cost (Rs)", "Cost/unit (Rs)"];
-    rows = state.generator.filter(function (g) { return !mk || g.month === mk; }).map(function (g) { return [monthLabel(g.month), fmtNum(g.hours, 1), fmtNum(g.kwh, 0), g.fuelLiters != null ? fmtNum(g.fuelLiters, 0) : "", fmtNum(g.dieselCost), fmtNum(generatorCostPerUnit(g.dieselCost, g.kwh))]; });
+    rows = state.generator.filter(function (g) { return isAll || g.month === mk; }).map(function (g) { return [monthLabel(g.month), fmtNum(g.hours, 1), fmtNum(g.kwh, 0), g.fuelLiters != null ? fmtNum(g.fuelLiters, 0) : "", fmtNum(g.dieselCost), fmtNum(generatorCostPerUnit(g.dieselCost, g.kwh))]; });
   } else if (kind === "payments") {
     title = "Payment history";
     headers = ["Date", "Bill No.", "Customer", "Method", "Amount (Rs)", "Note"];
@@ -932,9 +952,10 @@ function runReport() {
   var monthsWithBills = Array.from(new Set(state.bills.map(function (b) { return b.month; }))).sort();
   var latest = monthsWithBills.length ? monthsWithBills[monthsWithBills.length - 1] : null;
   var emptyHtml = '<p class="empty">No data for this report yet.</p>';
-  if (!rows.length && monthScoped && latest && latest !== mk) {
+  if (!rows.length && monthScoped && !isAll && latest && latest !== mk) {
     emptyHtml = '<p class="empty">No data for this report in ' + esc(monthLabel(mk)) + '.</p>' +
-      '<p class="empty-hint">Tip: ' + esc(monthLabel(latest)) + ' has bills on record — try that month.</p>';
+      '<p class="empty-hint">Tip: ' + esc(monthLabel(latest)) + ' has bills on record — try that month.</p>' +
+      '<p class="empty-action"><button class="btn" data-goto-month="' + latest + '">View ' + esc(monthLabel(latest)) + '</button></p>';
   }
   out.innerHTML = "<h3>" + esc(title) + "</h3>" + (rows.length ?
     '<p class="rep-meta">' + rows.length + (rows.length === 1 ? " row" : " rows") + '</p>' +
@@ -1003,11 +1024,11 @@ if (typeof document !== "undefined") {
         else { renderAll(); $("connDot").className = "conn-dot warn"; $("connDot").title = "Supabase configured — local mode (tables missing?)"; $("sbBanner").hidden = false; $("sbBanner").innerHTML = "<strong>Supabase is configured but the tables could not be read.</strong> Run the project SQL in Supabase first. Data is stored locally in this browser meanwhile."; }
       });
     }
-    var cm = currentMonthKey();
-    fillDashMonthOptions();
-    ["dashMonth", "repMonth"].forEach(function (id) { $(id).value = cm; });
+    fillMonthPicker("dashMonth", "dashYear");
+    fillMonthPicker("repMonth", "repYear");
     /* Dashboard month had no change listener (stale numbers until tab switch) — fixed. */
     $("dashMonth").addEventListener("change", renderDashboard);
+    $("dashYear").addEventListener("change", renderDashboard);
     $("wapdaFilterMonth").value = ""; $("billFilterMonth").value = "";
 
     /* Tabs */
@@ -1181,6 +1202,15 @@ if (typeof document !== "undefined") {
     $("repRun").addEventListener("click", runReport);
     $("repKind").addEventListener("change", runReport);
     $("repMonth").addEventListener("change", runReport);
+    $("repYear").addEventListener("change", runReport);
+    /* Empty-state "View <month>" button: jump the picker to the latest
+       month with data and re-run the report. */
+    $("repOut").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-goto-month]");
+      if (!b) return;
+      setPicker("repMonth", "repYear", b.dataset.gotoMonth);
+      runReport();
+    });
     $("repCsv").addEventListener("click", function () {
       loadExportUtils().then(function (x) { x.exportCsv(); }).catch(function (e) { alert(e.message); });
     });

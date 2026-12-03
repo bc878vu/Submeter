@@ -87,6 +87,12 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .month-pick{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#334155}
 .month-pick input[type=month],.month-pick select{width:auto;margin:0;padding:8px 10px;min-height:38px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:13.5px;background:#fff;color:var(--text)}
 .month-pick input[type=month]:focus,.month-pick select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+/* Compact date picker: Month + Year selects side by side (replaces the
+   old 25-row month list — both lists stay short on any screen). */
+.month-pick-group{display:flex;gap:6px;min-width:0}
+.filter-field .month-pick-group{width:100%}
+.filter-field .month-pick-group select{flex:1 1 0;min-width:0}
+.filter-field .month-pick-group select:last-child{flex:0 0 88px}
 /* Dashboard supply-mix bar: graph-style — % labels inside the segments,
    animated grow on render, compact title row with a "latest month" tag. */
 .mix-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -239,6 +245,7 @@ table.data tbody tr[data-view-bill]{cursor:pointer}
 #repOut h3{color:var(--navy);font-size:15px;margin:0 0 2px}
 .rep-meta{font-size:12.5px;color:var(--muted);margin:0 0 10px}
 .empty-hint{color:var(--muted);font-size:13px;text-align:center;padding:0 14px 14px;margin:-6px 0 0}
+.empty-action{text-align:center;padding:0 14px 14px}
 
 /* Modal + bill sheet */
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:50}
