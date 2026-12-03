@@ -59,8 +59,8 @@
       <h2>Customers</h2>
       <button class="btn primary" id="addCustomerBtn" type="button">+ Add Customer</button>
     </div>
-    <div class="card">
-      <input id="custSearch" class="input" type="search" placeholder="Search by name, company, meter no. or contact…">
+    <div class="card bill-filters">
+      <label class="filter-field"><span>Search</span><input id="custSearch" class="input" type="search" placeholder="Name, company, meter no. or contact…"></label>
     </div>
     <form id="custForm" class="card form" hidden>
       <h3 id="custFormTitle">New Customer</h3>
@@ -80,7 +80,7 @@
       </div>
       <p class="msg" id="custMsg"></p>
     </form>
-    <div id="custList" class="table-wrap card"></div>
+    <div id="custList" class="card tint-teal"></div>
   </section>
 
   <!-- ============ WAPDA ============ -->
@@ -109,11 +109,11 @@
       </div>
       <p class="msg" id="wapdaMsg"></p>
     </form>
-    <div class="card">
-      <div class="row"><label>Filter by month <input type="month" id="wapdaFilterMonth" class="input"></label>
-      <button class="btn ghost" id="wapdaClearFilter" type="button">Show all</button></div>
+    <div class="card bill-filters">
+      <label class="filter-field"><span>Month</span><input type="month" id="wapdaFilterMonth" class="input"></label>
+      <button class="btn ghost" id="wapdaClearFilter" type="button">Show all</button>
     </div>
-    <div id="wapdaList" class="table-wrap card"></div>
+    <div id="wapdaList" class="card tint-blue"></div>
   </section>
 
   <!-- ============ GENERATOR ============ -->
@@ -142,7 +142,7 @@
       </div>
       <p class="msg" id="genMsg"></p>
     </form>
-    <div id="genList" class="table-wrap card"></div>
+    <div id="genList" class="card tint-amber"></div>
   </section>
 
   <!-- ============ BILLS ============ -->
@@ -194,7 +194,7 @@
       <label class="filter-field"><span>Customer</span><select id="billFilterCustomer" class="input"><option value="">All customers</option></select></label>
       <button class="btn ghost" id="billClearFilter" type="button">Show all</button>
     </div>
-    <div id="billList" class="table-wrap card"></div>
+    <div id="billList" class="card"></div>
 
     <div id="payBox" class="card form" hidden>
       <h3>Record Payment</h3>

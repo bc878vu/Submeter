@@ -255,6 +255,12 @@ function shortMonthLabel(key) {
   var p = key.split("-");
   return new Date(Number(p[0]), Number(p[1]) - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
 }
+/* Short date for record rows ("19 Nov 2026"). */
+function shortDate(iso) {
+  if (!iso) return "—";
+  var d = new Date(iso + "T00:00:00");
+  return isNaN(d) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
 /* Monthly cost trend for the Dashboard chart (display only): one entry per
    month that has bills, oldest first, last 6 months. */
 function monthlyTrend() {
@@ -509,18 +515,28 @@ function billsList(bills) {
 }
 
 /* ---- Customers ---- */
+/* Customers list: clean two-line rows (name + balance on the right;
+   meter · company · contact below; custom rate + install date only when
+   set). Rows are not tappable — Edit / Delete are the actions. */
+function customersList(list) {
+  return '<div class="rec-list">' + list.map(function (c) {
+    var sub = [c.meterNo, c.company, c.contact].filter(function (x) { return x; }).join(" · ");
+    var rate = c.customRate != null ? '<span class="bill-paid">Rate ' + fmt(c.customRate) + '/unit</span>' : "";
+    var inst = c.installDate ? '<span class="bill-paid">Installed ' + esc(shortDate(c.installDate)) + '</span>' : "";
+    return '<div class="bill-item"><div class="bill-row static">' +
+      '<div class="bill-main"><span class="bill-no rec-title">' + esc(c.name) + '</span>' +
+      '<div class="bill-sub wrap">' + esc(sub) + '</div></div>' +
+      '<div class="bill-side"><span class="bill-amt">' + fmt(customerBalance(c.id)) + '</span>' + rate + inst + '</div></div>' +
+      '<div class="bill-actions"><button class="btn small" data-edit-cust="' + c.id + '" type="button">Edit</button> ' +
+      '<button class="btn small danger" data-del-cust="' + c.id + '" type="button">Delete</button></div></div>';
+  }).join("") + "</div>";
+}
 function renderCustomers() {
   var q = ($("custSearch").value || "").toLowerCase();
   var list = state.customers.filter(function (c) {
     return !q || (c.name + " " + (c.company || "") + " " + c.meterNo + " " + (c.contact || "")).toLowerCase().includes(q);
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-  $("custList").innerHTML = list.length ?
-    '<table class="data"><thead><tr><th>Name</th><th>Company / Dept</th><th>Contact</th><th>Meter No.</th><th>Install date</th><th class="num">Custom rate</th><th class="num">Balance</th><th>Actions</th></tr></thead><tbody>' +
-    list.map(function (c) {
-      return "<tr><td>" + esc(c.name) + "</td><td>" + esc(c.company || "—") + "</td><td>" + esc(c.contact || "—") + "</td><td>" + esc(c.meterNo) + "</td><td>" + esc(c.installDate || "—") + "</td>" +
-        '<td class="num">' + (c.customRate != null ? fmt(c.customRate) + "/unit" : "—") + '</td><td class="num">' + fmt(customerBalance(c.id)) + "</td>" +
-        '<td class="actions"><button class="btn small" data-edit-cust="' + c.id + '" type="button">Edit</button> <button class="btn small danger" data-del-cust="' + c.id + '" type="button">Delete</button></td></tr>';
-    }).join("") + "</tbody></table>" :
+  $("custList").innerHTML = list.length ? customersList(list) :
     '<p class="empty">No customers yet. Add your first customer above.</p>';
   fillCustomerSelects();
   labelTableCells();
@@ -536,33 +552,52 @@ function fillCustomerSelects() {
 }
 
 /* ---- WAPDA ---- */
+/* WAPDA list: clean rows (month + cost on the right; customer · units @ rate
+   below; readings + daily average + next-month estimate on a detail line —
+   nothing from the old table is dropped). Rows are not tappable. */
+function wapdaList(list) {
+  return '<div class="rec-list">' + list.map(function (w) {
+    var c = computeWapda(w.prevReading, w.currReading, w.rate, w.installDate, w.readingDate);
+    var cust = customerById(w.customerId);
+    var detail = ["Prev " + fmtNum(w.prevReading) + " → Curr " + fmtNum(w.currReading)];
+    if (c.dailyAvg != null) detail.push(fmtNum(c.dailyAvg) + "/day");
+    if (c.nextEstimate != null) detail.push("Next-mo est. " + fmtNum(c.nextEstimate) + " units");
+    return '<div class="bill-item"><div class="bill-row static">' +
+      '<div class="bill-main"><span class="bill-no">' + esc(monthLabel(w.month)) + '</span>' + (w.estimated ? ' <span class="badge grey">Est.</span>' : "") +
+      '<div class="bill-sub wrap">' + esc(cust ? cust.name : "—") + ' · ' + fmtNum(c.units) + ' units @ ' + fmt(w.rate) + '</div>' +
+      '<div class="bill-sub wrap">' + esc(detail.join(" · ")) + '</div></div>' +
+      '<div class="bill-side"><span class="bill-amt">' + fmt(c.cost) + '</span></div></div>' +
+      '<div class="bill-actions"><button class="btn small" data-edit-wapda="' + w.id + '" type="button">Edit</button> ' +
+      '<button class="btn small danger" data-del-wapda="' + w.id + '" type="button">Delete</button></div></div>';
+  }).join("") + "</div>";
+}
 function renderWapda() {
   var fm = $("wapdaFilterMonth").value;
   var list = state.wapda.filter(function (w) { return !fm || w.month === fm; })
     .sort(function (a, b) { return (b.month + (b.customerId || "")).localeCompare(a.month + (a.customerId || "")); });
-  $("wapdaList").innerHTML = list.length ?
-    '<table class="data"><thead><tr><th>Month</th><th>Customer</th><th class="num">Prev</th><th class="num">Curr</th><th class="num">Units</th><th class="num">Rate</th><th class="num">Cost</th><th class="num">Daily avg</th><th class="num">Next-mo est.</th><th>Actions</th></tr></thead><tbody>' +
-    list.map(function (w) {
-      var c = computeWapda(w.prevReading, w.currReading, w.rate, w.installDate, w.readingDate);
-      var cust = customerById(w.customerId);
-      return "<tr><td>" + esc(monthLabel(w.month)) + (w.estimated ? ' <span class="badge grey">Est.</span>' : "") + "</td><td>" + esc(cust ? cust.name : "—") + "</td>" +
-        '<td class="num">' + fmtNum(w.prevReading) + '</td><td class="num">' + fmtNum(w.currReading) + '</td><td class="num">' + fmtNum(c.units) + '</td><td class="num">' + fmt(w.rate) + '</td><td class="num">' + fmt(c.cost) + '</td><td class="num">' + (c.dailyAvg != null ? fmtNum(c.dailyAvg) + "/day" : "—") + '</td><td class="num">' + (c.nextEstimate != null ? fmtNum(c.nextEstimate) : "—") + "</td>" +
-        '<td class="actions"><button class="btn small" data-edit-wapda="' + w.id + '" type="button">Edit</button> <button class="btn small danger" data-del-wapda="' + w.id + '" type="button">Delete</button></td></tr>';
-    }).join("") + "</tbody></table>" :
+  $("wapdaList").innerHTML = list.length ? wapdaList(list) :
     '<p class="empty">No WAPDA records yet.</p>';
   labelTableCells();
 }
 
 /* ---- Generator ---- */
+/* Generator list: clean rows (month + cost/unit on the right; hours · kWh ·
+   fuel · diesel cost below; note only when present). Rows are not tappable. */
+function generatorList(list) {
+  return '<div class="rec-list">' + list.map(function (g) {
+    var cpu = generatorCostPerUnit(g.dieselCost, g.kwh);
+    return '<div class="bill-item"><div class="bill-row static">' +
+      '<div class="bill-main"><span class="bill-no">' + esc(monthLabel(g.month)) + '</span>' +
+      '<div class="bill-sub wrap">' + fmtNum(g.hours, 1) + ' hrs · ' + fmtNum(g.kwh, 0) + ' kWh' + (g.fuelLiters != null ? ' · ' + fmtNum(g.fuelLiters, 0) + ' L' : "") + ' · Diesel ' + fmt(g.dieselCost) + '</div>' +
+      (g.note ? '<div class="bill-sub wrap">' + esc(g.note) + '</div>' : "") + '</div>' +
+      '<div class="bill-side"><span class="bill-amt">' + fmt(cpu) + '/unit</span></div></div>' +
+      '<div class="bill-actions"><button class="btn small" data-edit-gen="' + g.id + '" type="button">Edit</button> ' +
+      '<button class="btn small danger" data-del-gen="' + g.id + '" type="button">Delete</button></div></div>';
+  }).join("") + "</div>";
+}
 function renderGenerator() {
   var list = state.generator.slice().sort(function (a, b) { return b.month.localeCompare(a.month); });
-  $("genList").innerHTML = list.length ?
-    '<table class="data"><thead><tr><th>Month</th><th class="num">Hours</th><th class="num">kWh</th><th class="num">Fuel (L)</th><th class="num">Diesel cost</th><th class="num">Cost / unit</th><th>Note</th><th>Actions</th></tr></thead><tbody>' +
-    list.map(function (g) {
-      var cpu = generatorCostPerUnit(g.dieselCost, g.kwh);
-      return "<tr><td>" + esc(monthLabel(g.month)) + '</td><td class="num">' + fmtNum(g.hours, 1) + '</td><td class="num">' + fmtNum(g.kwh, 0) + '</td><td class="num">' + (g.fuelLiters != null ? fmtNum(g.fuelLiters, 0) : "—") + '</td><td class="num">' + fmt(g.dieselCost) + '</td><td class="num">' + fmt(cpu) + "</td><td>" + esc(g.note || "—") + "</td>" +
-        '<td class="actions"><button class="btn small" data-edit-gen="' + g.id + '" type="button">Edit</button> <button class="btn small danger" data-del-gen="' + g.id + '" type="button">Delete</button></td></tr>';
-    }).join("") + "</tbody></table>" :
+  $("genList").innerHTML = list.length ? generatorList(list) :
     '<p class="empty">No generator records yet. Add one per month.</p>';
   labelTableCells();
 }

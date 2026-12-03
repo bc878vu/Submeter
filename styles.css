@@ -119,6 +119,21 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .bill-item + .bill-item{border-top:1px solid var(--line)}
 .bill-actions{display:flex;gap:6px;flex-wrap:wrap;padding:0 2px 10px}
 .bill-paid{font-size:12px;color:var(--muted)}
+/* Record-list cards (Customers / WAPDA / Generator / Bills / Reports): soft
+   pastel fills in the Dashboard's colourful language — dark text stays
+   readable on every tint. Static rows (no view action) get no pointer. */
+.tint-teal{background:#f0fdfa}
+.tint-blue{background:#eff6ff}
+.tint-amber{background:#fffbeb}
+#billList{background:#f6f9ff}
+#billList .bill-row:hover{background:#eaf1fb}
+#repOut{background:#f6f9ff}
+.data-app{background:#fffbeb}
+.rec-list .bill-row:hover{background:rgba(255,255,255,.8)}
+.bill-row.static{cursor:default}
+.bill-row.static:active{transform:none}
+.bill-sub.wrap{white-space:normal}
+.rec-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Dashboard monthly cost trend chart (pure CSS bars, no library).
    Colourful: each month gets its own gradient colour (rotating palette),
    the value label matches its bar, and the card has a soft warm-to-cool tint. */
