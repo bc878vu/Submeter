@@ -249,6 +249,23 @@ function monthLabel(key) {
   var p = key.split("-");
   return new Date(Number(p[0]), Number(p[1]) - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }
+/* Short month label for the trend chart ("Nov 26"). */
+function shortMonthLabel(key) {
+  if (!key) return "—";
+  var p = key.split("-");
+  return new Date(Number(p[0]), Number(p[1]) - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
+}
+/* Monthly cost trend for the Dashboard chart (display only): one entry per
+   month that has bills, oldest first, last 6 months. */
+function monthlyTrend() {
+  var months = Array.from(new Set(state.bills.map(function (b) { return b.month; }))).sort().slice(-6);
+  return months.map(function (m) {
+    var bs = monthBills(m);
+    return { month: m,
+      total: bs.reduce(function (s, b) { return s + (Number(b.total) || 0); }, 0),
+      units: bs.reduce(function (s, b) { return s + (Number(b.totalUnits) || 0); }, 0) };
+  });
+}
 function monthKeyOf(iso) { return (iso || "").slice(0, 7); }
 function customerById(id) { return state.customers.find(function (c) { return c.id === id; }); }
 function billById(id) { return state.bills.find(function (b) { return b.id === id; }); }
@@ -401,6 +418,7 @@ function showDashboardSkeleton() {
   var sk = '<div class="stat skel"><div class="skel-bar"></div><div class="skel-bar big"></div></div>';
   $("dashCards").innerHTML = sk + sk + sk + sk + sk + sk;
   $("dashMix").innerHTML = "";
+  $("dashTrend").innerHTML = "";
   $("dashBills").innerHTML = '<div class="card"><div class="skel-bar" style="width:40%"></div><div class="skel-bar big" style="margin-top:10px"></div><div class="skel-bar" style="margin-top:8px"></div><div class="skel-bar" style="margin-top:8px;width:80%"></div></div>';
 }
 
@@ -429,6 +447,22 @@ function renderDashboard() {
       '<div class="mix-bar"><div class="mix-wapda" style="width:' + mix.wapdaPct + '%"></div><div class="mix-gen" style="width:' + mix.genPct + '%"></div></div>' +
       '<div class="mix-legend"><span><span class="mix-dot" style="background:var(--navy)"></span>WAPDA <b>' + fmtNum(mix.wapda, 2) + ' units</b> · ' + mix.wapdaPct + '%</span>' +
       '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span></div></div>';
+  }
+  /* Monthly cost trend chart (all months with bills — not month-scoped, so
+     it also shows when the selected month has no bills yet). */
+  var tr = monthlyTrend();
+  var tx = $("dashTrend");
+  if (!tr.length) { tx.innerHTML = ""; }
+  else {
+    var max = Math.max.apply(null, tr.map(function (t) { return t.total; }));
+    tx.innerHTML = '<div class="card trend-card"><h3>Monthly cost trend</h3><div class="trend-bars">' +
+      tr.map(function (t) {
+        var h = max > 0 ? Math.max(6, Math.round(t.total / max * 100)) : 0;
+        return '<div class="trend-col"><span class="trend-val">' + fmtRs0(t.total) + '</span>' +
+          '<div class="trend-track"><div class="trend-bar" style="height:' + h + '%"></div></div>' +
+          '<span class="trend-lab">' + esc(shortMonthLabel(t.month)) + '</span>' +
+          '<span class="trend-units">' + fmtNum(t.units, 0) + ' units</span></div>';
+      }).join("") + "</div></div>";
   }
   /* ALL bills (every month, newest first) as clean two-line rows:
      bill no. + customer · month on the left, amount + status on the right.
