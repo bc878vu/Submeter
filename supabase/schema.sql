@@ -39,12 +39,14 @@ comment on table public.customers is 'Sub-meter customers (one row per meter).';
 -- so the app's billing maths stays the single source of truth.
 create table if not exists public.wapda_records (
   id uuid primary key default gen_random_uuid(),
+  customer_id uuid references public.customers (id) on delete set null,
   month text not null unique,               -- 'YYYY-MM', e.g. '2026-11'
   prev_reading numeric(12, 2) not null default 0,
   curr_reading numeric(12, 2) not null,
-  rate_per_unit numeric(10, 2) not null default 50,  -- Rs per unit
+  rate numeric(10, 2) not null default 50,  -- Rs per unit
   install_date date,                        -- meter install date (period start)
   reading_date date,                        -- date the reading was taken
+  estimated boolean not null default false, -- true when the reading is estimated
   created_at timestamptz not null default now(),
   constraint wapda_month_format check (month ~ '^\d{4}-\d{2}$'),
   constraint wapda_reading_order check (curr_reading >= prev_reading)
@@ -56,11 +58,12 @@ comment on table public.wapda_records is 'Monthly WAPDA main-meter readings. Uni
 create table if not exists public.generator_records (
   id uuid primary key default gen_random_uuid(),
   month text not null unique,               -- 'YYYY-MM', e.g. '2026-11'
-  running_hours numeric(10, 2) not null default 0,  -- hours run in the month
-  kwh_units numeric(12, 2) not null default 0,      -- total kWh generated
+  hours numeric(10, 2) not null default 0,  -- hours run in the month
+  kwh numeric(12, 2) not null default 0,      -- total kWh generated
   fuel_liters numeric(12, 2) not null default 0,    -- diesel consumed (litres)
   diesel_cost numeric(14, 2) not null default 0,    -- Rs spent on diesel
   other_costs numeric(14, 2) not null default 0,    -- oil / maintenance / other Rs
+  note text,
   created_at timestamptz not null default now(),
   constraint generator_month_format check (month ~ '^\d{4}-\d{2}$')
 );
@@ -95,22 +98,22 @@ create table if not exists public.bills (
   period_end date,                          -- billing period end
   period_days integer,                      -- days in the period
   period_units numeric(12, 2),              -- units actually read in the period
-  units numeric(12, 2),                    -- full-month units (estimated if partial period)
-  is_estimated boolean not null default false, -- true when units are projected to a full month
+  total_units numeric(12, 2),               -- full-month units (estimated if partial period)
+  estimated boolean not null default false,  -- true when units are projected to a full month
   wapda_units numeric(12, 2),               -- units charged at WAPDA rate
   wapda_rate numeric(10, 2),                -- Rs per WAPDA unit
-  wapda_charges numeric(14, 2),             -- Rs
+  wapda_amount numeric(14, 2),              -- Rs
   gen_units numeric(12, 2),                 -- units charged at generator rate
   gen_hours numeric(10, 2),                 -- generator hours in the month
   gen_rate numeric(10, 2),                  -- Rs per generator unit
-  gen_charges numeric(14, 2),               -- Rs
-  elec_charges numeric(14, 2),              -- wapda_charges + gen_charges (Rs)
-  blended_rate numeric(10, 2),              -- elec_charges / units (Rs per unit)
-  additional_charges numeric(14, 2) not null default 0, -- extra charges, Rs
+  gen_amount numeric(14, 2),                -- Rs
+  elec_charges numeric(14, 2),              -- wapda_amount + gen_amount (Rs)
+  blended_rate numeric(10, 2),              -- elec_charges / total_units (Rs per unit)
+  other_charges numeric(14, 2) not null default 0, -- extra charges, Rs
   prev_balance numeric(14, 2) not null default 0,       -- carried forward, Rs
   amount_paid numeric(14, 2) not null default 0,        -- paid against this bill, Rs
-  remaining numeric(14, 2),                 -- net_payable - amount_paid, Rs
-  net_payable numeric(14, 2),               -- elec_charges + additional + prev_balance, Rs
+  remaining numeric(14, 2),                 -- total - amount_paid, Rs
+  total numeric(14, 2),                     -- elec_charges + other_charges + prev_balance, Rs
   created_at timestamptz not null default now(),
   constraint bills_month_format check (month ~ '^\d{4}-\d{2}$'),
   constraint bills_status_valid check (status in ('unpaid', 'partial', 'paid')),
@@ -124,7 +127,7 @@ create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
   bill_id uuid not null references public.bills (id) on delete cascade,
   amount numeric(14, 2) not null,
-  paid_on date not null default current_date,
+  date date not null default current_date,
   method text,                              -- e.g. 'Cash', 'Bank Transfer', 'JazzCash', 'Easypaisa'
   note text,
   created_at timestamptz not null default now(),

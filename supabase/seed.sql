@@ -31,21 +31,21 @@ on conflict (meter_no) do update set
   install_date = excluded.install_date;
 
 -- ---------- 2. WAPDA record: November 2026 ----------
-insert into public.wapda_records (month, prev_reading, curr_reading, rate_per_unit, install_date, reading_date)
+insert into public.wapda_records (month, prev_reading, curr_reading, rate, install_date, reading_date)
 values ('2026-11', 0, 127.2, 50, '2026-11-19', '2026-12-01')
 on conflict (month) do update set
   prev_reading = excluded.prev_reading,
   curr_reading = excluded.curr_reading,
-  rate_per_unit = excluded.rate_per_unit,
+  rate = excluded.rate,
   install_date = excluded.install_date,
   reading_date = excluded.reading_date;
 
 -- ---------- 3. Generator record: November 2026 ----------
-insert into public.generator_records (month, running_hours, kwh_units, fuel_liters, diesel_cost, other_costs)
+insert into public.generator_records (month, hours, kwh, fuel_liters, diesel_cost, other_costs)
 values ('2026-11', 125.6, 46323, 13980, 5559504, 0)
 on conflict (month) do update set
-  running_hours = excluded.running_hours,
-  kwh_units = excluded.kwh_units,
+  hours = excluded.hours,
+  kwh = excluded.kwh,
   fuel_liters = excluded.fuel_liters,
   diesel_cost = excluded.diesel_cost,
   other_costs = excluded.other_costs;
@@ -56,11 +56,11 @@ insert into public.bills (
   bill_no, customer_id, month, issue_date, status,
   prev_reading, curr_reading,
   period_start, period_end, period_days, period_units,
-  units, is_estimated,
-  wapda_units, wapda_rate, wapda_charges,
-  gen_units, gen_hours, gen_rate, gen_charges,
+  total_units, estimated,
+  wapda_units, wapda_rate, wapda_amount,
+  gen_units, gen_hours, gen_rate, gen_amount,
   elec_charges, blended_rate,
-  additional_charges, prev_balance, amount_paid, remaining, net_payable
+  other_charges, prev_balance, amount_paid, remaining, total
 ) values (
   'FF-202611-001',
   (select id from public.customers where meter_no = '021633368'),
@@ -84,22 +84,22 @@ on conflict (bill_no) do update set
   period_end = excluded.period_end,
   period_days = excluded.period_days,
   period_units = excluded.period_units,
-  units = excluded.units,
-  is_estimated = excluded.is_estimated,
+  total_units = excluded.total_units,
+  estimated = excluded.estimated,
   wapda_units = excluded.wapda_units,
   wapda_rate = excluded.wapda_rate,
-  wapda_charges = excluded.wapda_charges,
+  wapda_amount = excluded.wapda_amount,
   gen_units = excluded.gen_units,
   gen_hours = excluded.gen_hours,
   gen_rate = excluded.gen_rate,
-  gen_charges = excluded.gen_charges,
+  gen_amount = excluded.gen_amount,
   elec_charges = excluded.elec_charges,
   blended_rate = excluded.blended_rate,
-  additional_charges = excluded.additional_charges,
+  other_charges = excluded.other_charges,
   prev_balance = excluded.prev_balance,
   amount_paid = excluded.amount_paid,
   remaining = excluded.remaining,
-  net_payable = excluded.net_payable;
+  total = excluded.total;
 
 -- ---------- 5. Quick check (shows in the SQL Editor results) ----------
 -- After running, you should see 1 customer, 1 WAPDA row, 1 generator row, 1 bill.
