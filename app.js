@@ -238,6 +238,9 @@ function loadExportUtils() {
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function fmt(n) { return "Rs " + Number(n || 0).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+/* Whole rupees, no decimals — for the BILL document only (modal + PDF).
+   Every other page keeps fmt() with decimals. */
+function fmtRs0(n) { return "Rs " + Math.round(Number(n || 0)).toLocaleString("en-PK"); }
 function fmtNum(n, d) { return Number(n || 0).toLocaleString("en-PK", { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
 function todayISO() { return new Date().toISOString().slice(0, 10); }
 function currentMonthKey() { return todayISO().slice(0, 7); }
@@ -522,8 +525,10 @@ function billBlendedRate(b) {
   var u = Number(b.totalUnits) || 0;
   return u > 0 ? round2(elec / u) : 0;
 }
-/* Amount in words (PKR), e.g. "Rupees Nineteen Thousand Seven Hundred
-   Eighty-Four and Paise Twenty-Four Only". */
+/* Amount in words (PKR). Callers pass a whole-rupee total (see billHtml /
+   drawBillPdf), so the words never carry paise — e.g. "Rupees Nineteen
+   Thousand Seven Hundred Eighty-Four Only". The paise branch below stays
+   for completeness if a decimal is ever passed directly. */
 function amountInWords(n) {
   var ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
   var tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
@@ -556,14 +561,14 @@ function billHtml(b) {
   var due = round2(Number(b.total) - Number(b.amountPaid));
   var rows =
     billRow("Generator hours run", fmtNum(b.genHours, 1) + " hrs", "") +
-    billRow("Generator units", fmtNum(b.genUnits, 2) + " units", fmt(b.genAmount)) +
-    billRow("Cost per generator unit", fmt(b.genRate), "") +
-    billRow("WAPDA units", fmtNum(b.wapdaUnits, 2) + " units", fmt(b.wapdaAmount)) +
-    billRow("WAPDA rate", fmt(b.wapdaRate) + " / unit", "") +
+    billRow("Generator units", fmtNum(b.genUnits, 2) + " units", fmtRs0(b.genAmount)) +
+    billRow("Cost per generator unit", fmtRs0(b.genRate), "") +
+    billRow("WAPDA units", fmtNum(b.wapdaUnits, 2) + " units", fmtRs0(b.wapdaAmount)) +
+    billRow("WAPDA rate", fmtRs0(b.wapdaRate) + " / unit", "") +
     billRow("Total units", fmtNum(b.totalUnits, 2) + " units", "—") +
-    billRow("Other charges", "", fmt(b.otherCharges)) +
-    billRow("Previous balance", "", fmt(b.prevBalance)) +
-    billRow("Amount paid", "", "− " + fmt(b.amountPaid));
+    billRow("Other charges", "", fmtRs0(b.otherCharges)) +
+    billRow("Previous balance", "", fmtRs0(b.prevBalance)) +
+    billRow("Amount paid", "", "− " + fmtRs0(b.amountPaid));
   var st = billStatus(b);
   return '<div class="bill-head"><div class="co">FUTURE FASHION PVT LTD</div><div class="city">Lahore</div>' +
     '<div class="title">ELECTRICITY BILL</div>' + (b.estimated ? '<div class="est">ESTIMATED BILL</div>' : "") + "</div>" +
@@ -578,12 +583,12 @@ function billHtml(b) {
     "</div>" +
     '<table class="bill-table"><thead><tr><th>Description</th><th class="num">Detail</th><th class="num">Amount (Rs)</th></tr></thead><tbody>' +
     rows +
-    '<tr class="grand"><td colspan="2">TOTAL PAYABLE</td><td class="num">' + fmt(due) + "</td></tr>" +
+    '<tr class="grand"><td colspan="2">TOTAL PAYABLE</td><td class="num">' + fmtRs0(due) + "</td></tr>" +
     "</tbody></table>" +
     '<div class="bill-stamp-row"><span class="bill-stamp ' + esc(st) + '">' + esc(st.toUpperCase()) + "</span></div>" +
-    '<div class="bill-words"><b>Amount in words:</b> ' + esc(amountInWords(due)) + "</div>" +
+    '<div class="bill-words"><b>Amount in words:</b> ' + esc(amountInWords(Math.round(due))) + "</div>" +
     '<div class="bill-foot"><span>Previous reading: ' + fmtNum(b.prevReading, 1) + ' &nbsp;·&nbsp; Current reading: ' + fmtNum(b.currReading, 1) +
-    '</span><span>Blended rate: ' + fmt(billBlendedRate(b)) + " / unit</span></div>";
+    '</span><span>Blended rate: ' + fmtRs0(billBlendedRate(b)) + " / unit</span></div>";
 }
 function billRow(desc, detail, amount) {
   return "<tr><td>" + esc(desc) + '</td><td class="num">' + esc(detail) + '</td><td class="num">' + esc(amount) + "</td></tr>";
@@ -623,15 +628,15 @@ function drawBillPdf(b) {
   var due = round2(Number(b.total) - Number(b.amountPaid));
   var lines = [
     ["Generator hours run", fmtNum(b.genHours, 1) + " hrs", ""],
-    ["Generator units", fmtNum(b.genUnits, 2) + " units", fmt(b.genAmount)],
-    ["Cost per generator unit", fmt(b.genRate), ""],
-    ["WAPDA units", fmtNum(b.wapdaUnits, 2) + " units", fmt(b.wapdaAmount)],
-    ["WAPDA rate", fmt(b.wapdaRate) + " / unit", ""],
+    ["Generator units", fmtNum(b.genUnits, 2) + " units", fmtRs0(b.genAmount)],
+    ["Cost per generator unit", fmtRs0(b.genRate), ""],
+    ["WAPDA units", fmtNum(b.wapdaUnits, 2) + " units", fmtRs0(b.wapdaAmount)],
+    ["WAPDA rate", fmtRs0(b.wapdaRate) + " / unit", ""],
     ["Total units", fmtNum(b.totalUnits, 2) + " units", "—"],
-    ["Other charges", "", fmt(b.otherCharges)],
-    ["Previous balance", "", fmt(b.prevBalance)],
-    ["Amount paid", "", "- " + fmt(b.amountPaid)],
-    ["TOTAL PAYABLE", "", fmt(due)]
+    ["Other charges", "", fmtRs0(b.otherCharges)],
+    ["Previous balance", "", fmtRs0(b.prevBalance)],
+    ["Amount paid", "", "- " + fmtRs0(b.amountPaid)],
+    ["TOTAL PAYABLE", "", fmtRs0(due)]
   ];
   doc.setFont("helvetica", "bold"); doc.setFontSize(10);
   doc.text("Description", x, y); doc.text("Detail", 128, y, { align: "right" }); doc.text("Amount (Rs)", W - x, y, { align: "right" });
@@ -644,9 +649,9 @@ function drawBillPdf(b) {
   });
   y += 4; doc.setFontSize(9); doc.setTextColor(100);
   doc.text("Previous reading: " + fmtNum(b.prevReading, 1) + "   |   Current reading: " + fmtNum(b.currReading, 1), x, y);
-  y += 6; doc.text("Blended rate: " + fmt(billBlendedRate(b)) + " / unit", x, y);
+  y += 6; doc.text("Blended rate: " + fmtRs0(billBlendedRate(b)) + " / unit", x, y);
   y += 8; doc.setFontSize(9); doc.setTextColor(15, 23, 42);
-  var wordsLines = doc.splitTextToSize("Amount in words: " + amountInWords(due), W - 2 * x);
+  var wordsLines = doc.splitTextToSize("Amount in words: " + amountInWords(Math.round(due)), W - 2 * x);
   doc.text(wordsLines, x, y); y += 6 * wordsLines.length;
   var st = billStatus(b).toUpperCase();
   var stampColor = st === "PAID" ? [21, 128, 61] : (st === "PARTIAL" ? [180, 83, 9] : [185, 28, 28]);
