@@ -43,14 +43,17 @@ p{margin:0 0 10px} code{background:#e2e8f0;padding:1px 5px;border-radius:4px;fon
 /* Bottom tab bar (Easy Khata pattern): fixed, thumb-friendly, all 6 sections
    always visible — nothing cut off, nothing to scroll sideways. */
 .bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 12px rgba(15,23,42,.08)}
-.nav-btn{flex:1 1 0;min-width:0;border:0;background:none;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;padding:4px 0;font-family:inherit}
+.nav-btn{flex:1 1 0;min-width:0;border:0;background:none;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;padding:4px 0;font-family:inherit;border-radius:10px;transition:background .15s ease,color .15s ease,transform .08s ease}
+.nav-btn:hover{background:#f8fafc}
+.nav-btn:active{transform:scale(.96)}
 .nav-btn .nav-ico{width:22px;height:22px;flex:none}
 .nav-btn span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .nav-btn.active{color:var(--navy)}
 
 /* Layout (bottom padding clears the fixed tab bar) */
 main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
-.tabpane{display:none}.tabpane.active{display:block}
+.tabpane{display:none}.tabpane.active{display:block;animation:panein .18s ease}
+@keyframes panein{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
 .tabpane>.row.between{margin-bottom:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px;margin-bottom:10px}
 .card h3{font-size:15px;color:var(--navy)}
@@ -78,8 +81,21 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .stat .value{font-size:20px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat .sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .month-pick{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#334155}
-.month-pick input[type=month]{width:auto;margin:0;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:13.5px;background:#fff;color:var(--text)}
+.month-pick input[type=month]{width:auto;margin:0;padding:8px 10px;min-height:38px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:13.5px;background:#fff;color:var(--text)}
 .month-pick input[type=month]:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+/* Dashboard supply-mix bar: WAPDA (navy) vs generator (amber) unit split. */
+.mix-bar{height:12px;border-radius:999px;overflow:hidden;display:flex;background:#e2e8f0;margin:10px 0 8px}
+.mix-wapda{background:var(--navy)}
+.mix-gen{background:var(--amber)}
+.mix-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.mix-legend b{color:var(--text);font-variant-numeric:tabular-nums}
+.mix-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
+/* Skeleton shimmer: shown on the Dashboard only while the first cloud sync
+   runs and local storage has nothing to show yet. */
+.stat.skel{pointer-events:none}
+.skel-bar{height:12px;border-radius:6px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.2s linear infinite}
+.skel-bar.big{height:20px;margin-top:6px;width:55%}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 /* Stat polish: accent dot on the label (matches the card's left border),
    subtle hover lift, empty sub rows take no space. */
 .stat{transition:box-shadow .15s ease}
@@ -106,6 +122,7 @@ select.input{appearance:auto}
 .btn{border:1px solid var(--line);background:#fff;color:var(--text);padding:9px 14px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;box-shadow:var(--shadow-sm);transition:background .15s,border-color .15s,box-shadow .15s,transform .05s}
 .btn:hover{border-color:var(--navy)}
 .btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:0 1px 3px rgba(27,54,93,.35)}
 .btn.primary:hover{background:var(--navy2)}
 .btn.ghost{background:#fff}

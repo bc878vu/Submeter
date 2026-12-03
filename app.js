@@ -365,6 +365,45 @@ function statusBadge(s) {
 }
 function monthBills(monthKey) { return state.bills.filter(function (b) { return b.month === monthKey; }); }
 
+/* WAPDA-vs-generator unit split for a month (display only — reuses the
+   bill maths, nothing new is computed). Primary source: the month's bills.
+   Fallback when no bill exists yet: project the month's WAPDA readings to a
+   full month (same projection as computeBill) and split by generator hours.
+   Returns null when the month has no usable data — the strip is hidden. */
+function supplyMixFor(monthKey) {
+  var bills = monthBills(monthKey);
+  var w = 0, g = 0;
+  if (bills.length) {
+    bills.forEach(function (b) { w += Number(b.wapdaUnits) || 0; g += Number(b.genUnits) || 0; });
+  } else {
+    var wrecs = state.wapda.filter(function (r) { return r.month === monthKey; });
+    if (!wrecs.length) return null;
+    var mDays = daysInMonth(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)));
+    var total = 0;
+    wrecs.forEach(function (r) {
+      var c = computeWapda(r.prevReading, r.currReading, r.rate, r.installDate, r.readingDate);
+      total += (c.periodDays && c.periodDays > 0) ? projectFullMonth(c.units, c.periodDays, mDays) : c.units;
+    });
+    if (total <= 0) return null;
+    var gen = genRecordFor(monthKey);
+    var share = gen ? generatorShare(Number(gen.hours) || 0, mDays) : 0;
+    g = total * share; w = total - g;
+  }
+  var total = w + g;
+  if (total <= 0) return null;
+  return { wapda: round2(w), gen: round2(g), total: round2(total),
+    wapdaPct: Math.round(w / total * 1000) / 10, genPct: Math.round(g / total * 1000) / 10 };
+}
+
+/* Skeleton shimmer for the Dashboard while the first cloud sync runs.
+   renderDashboard() overwrites these containers, so any render clears it. */
+function showDashboardSkeleton() {
+  var sk = '<div class="stat skel"><div class="skel-bar"></div><div class="skel-bar big"></div><div class="skel-bar" style="width:70%"></div></div>';
+  $("dashCards").innerHTML = sk + sk + sk + sk + sk + sk;
+  $("dashMix").innerHTML = "";
+  $("dashBills").innerHTML = '<div class="card"><div class="skel-bar" style="width:40%"></div><div class="skel-bar big" style="margin-top:10px"></div><div class="skel-bar" style="margin-top:8px"></div><div class="skel-bar" style="margin-top:8px;width:80%"></div></div>';
+}
+
 function renderDashboard() {
   var mk = $("dashMonth").value || currentMonthKey();
   var bills = monthBills(mk);
@@ -382,6 +421,17 @@ function renderDashboard() {
     statCard("Bills generated", bills.length, paid + " paid · " + pending + " pending") +
     statCard("Pending amount", fmt(pendingAmt), pending + " bill(s) outstanding") +
     statCard("Generator hours", fmtNum(genHours, 1) + " hrs", gen ? fmtNum(Number(gen.kwh), 0) + " kWh produced" : "no record this month");
+  /* Supply mix strip for the selected month (hidden when no data). */
+  var mix = supplyMixFor(mk);
+  var mx = $("dashMix");
+  if (!mix) { mx.innerHTML = ""; }
+  else {
+    mx.innerHTML = '<div class="card"><h3>Supply mix — ' + esc(monthLabel(mk)) + '</h3>' +
+      '<div class="mix-bar"><div class="mix-wapda" style="width:' + mix.wapdaPct + '%"></div><div class="mix-gen" style="width:' + mix.genPct + '%"></div></div>' +
+      '<div class="mix-legend"><span><span class="mix-dot" style="background:var(--navy)"></span>WAPDA <b>' + fmtNum(mix.wapda, 2) + ' units</b> · ' + mix.wapdaPct + '%</span>' +
+      '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span>' +
+      '<span>Total <b>' + fmtNum(mix.total, 2) + ' units</b></span></div></div>';
+  }
   /* ALL bills (every month, newest first — the list is not month-filtered;
      the stat cards above still follow the selected month). Tapping a row
      opens the bill. The Outstanding-balances section stays off the
@@ -782,17 +832,22 @@ if (typeof document !== "undefined") {
   function init() {
     loadLocal();
     setupPwa();
+    var syncPending = false;
     /* Connection dot: empty config = local-only mode, never a crash. */
     if (!supabaseClient) {
       $("sbBanner").hidden = false;
       $("connDot").className = "conn-dot warn";
       $("connDot").title = "Supabase not connected yet";
     } else {
+      syncPending = true;
       $("connDot").className = "conn-dot sync";
       $("connDot").title = "Supabase configured — syncing…";
       loadFromSupabase().then(function (ok) {
+        syncPending = false;
+        /* renderAll() clears the skeleton either way — on failure it shows
+           the local snapshot instead of leaving shimmer blocks up. */
         if (ok) { saveLocal(); renderAll(); $("connDot").className = "conn-dot ok"; $("connDot").title = "Supabase connected"; }
-        else { $("connDot").className = "conn-dot warn"; $("connDot").title = "Supabase configured — local mode (tables missing?)"; $("sbBanner").hidden = false; $("sbBanner").innerHTML = "<strong>Supabase is configured but the tables could not be read.</strong> Run the project SQL in Supabase first. Data is stored locally in this browser meanwhile."; }
+        else { renderAll(); $("connDot").className = "conn-dot warn"; $("connDot").title = "Supabase configured — local mode (tables missing?)"; $("sbBanner").hidden = false; $("sbBanner").innerHTML = "<strong>Supabase is configured but the tables could not be read.</strong> Run the project SQL in Supabase first. Data is stored locally in this browser meanwhile."; }
       });
     }
     var cm = currentMonthKey();
@@ -1002,6 +1057,11 @@ if (typeof document !== "undefined") {
     });
 
     renderAll();
+    /* While the first cloud sync runs, show skeleton shimmer on the
+       Dashboard — but only when local storage has nothing to show yet.
+       Cached data renders instantly instead; the sync callback's
+       renderAll() clears the skeleton either way. */
+    if (syncPending && !state.customers.length && !state.bills.length) showDashboardSkeleton();
   }
 
   function openCustForm(id) {
