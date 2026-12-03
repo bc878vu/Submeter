@@ -138,8 +138,8 @@ var TABLE_MAP = {
     fromRow: function (r) { return { id: r.id, name: r.name, company: r.company || "", contact: r.contact || "", meterNo: r.meter_no, installDate: r.install_date || "", address: r.address || "", customRate: r.custom_rate != null ? Number(r.custom_rate) : null }; } },
   wapda: { table: "wapda_records", toRow: function (w) { return { id: w.id, customer_id: w.customerId, month: w.month, prev_reading: w.prevReading, curr_reading: w.currReading, rate: w.rate, install_date: w.installDate || null, reading_date: w.readingDate || null, estimated: !!w.estimated }; },
     fromRow: function (r) { return { id: r.id, customerId: r.customer_id, month: r.month, prevReading: Number(r.prev_reading), currReading: Number(r.curr_reading), rate: Number(r.rate), installDate: r.install_date || "", readingDate: r.reading_date || "", estimated: !!r.estimated }; } },
-  generator: { table: "generator_records", toRow: function (g) { return { id: g.id, month: g.month, hours: g.hours, kwh: g.kwh, fuel_liters: g.fuelLiters != null ? g.fuelLiters : null, diesel_cost: g.dieselCost, note: g.note || null }; },
-    fromRow: function (r) { return { id: r.id, month: r.month, hours: Number(r.hours), kwh: Number(r.kwh), fuelLiters: r.fuel_liters != null ? Number(r.fuel_liters) : null, dieselCost: Number(r.diesel_cost), note: r.note || "" }; } },
+  generator: { table: "generator_records", toRow: function (g) { return { id: g.id, month: g.month, hours: g.hours, kwh: g.kwh, fuel_liters: g.fuelLiters != null ? g.fuelLiters : null, diesel_cost: g.dieselCost, other_costs: g.otherCosts != null ? g.otherCosts : 0, note: g.note || null }; },
+    fromRow: function (r) { return { id: r.id, month: r.month, hours: Number(r.hours), kwh: Number(r.kwh), fuelLiters: r.fuel_liters != null ? Number(r.fuel_liters) : null, dieselCost: Number(r.diesel_cost), otherCosts: r.other_costs != null ? Number(r.other_costs) : 0, note: r.note || "" }; } },
   bills: { table: "bills", toRow: function (b) { return { id: b.id, bill_no: b.billNo, customer_id: b.customerId, month: b.month, prev_reading: b.prevReading, curr_reading: b.currReading, total_units: b.totalUnits, wapda_units: b.wapdaUnits, gen_units: b.genUnits, gen_hours: b.genHours, wapda_rate: b.wapdaRate, gen_rate: b.genRate, wapda_amount: b.wapdaAmount, gen_amount: b.genAmount, elec_charges: b.electricity != null ? b.electricity : null, blended_rate: b.blendedRate != null ? b.blendedRate : null, other_charges: b.otherCharges, prev_balance: b.prevBalance, amount_paid: b.amountPaid, total: b.total, status: b.status, estimated: !!b.estimated, issue_date: b.issueDate || null, period_start: b.periodStart || null, period_end: b.periodEnd || null }; },
     fromRow: function (r) { var elec = r.elec_charges != null ? Number(r.elec_charges) : Number(r.wapda_amount) + Number(r.gen_amount); var br = r.blended_rate != null ? Number(r.blended_rate) : (Number(r.total_units) > 0 ? round2(elec / Number(r.total_units)) : 0); return { id: r.id, billNo: r.bill_no, customerId: r.customer_id, month: r.month, prevReading: Number(r.prev_reading), currReading: Number(r.curr_reading), totalUnits: Number(r.total_units), wapdaUnits: Number(r.wapda_units), genUnits: Number(r.gen_units), genHours: Number(r.gen_hours), wapdaRate: Number(r.wapda_rate), genRate: Number(r.gen_rate), wapdaAmount: Number(r.wapda_amount), genAmount: Number(r.gen_amount), electricity: elec, blendedRate: br, otherCharges: Number(r.other_charges), prevBalance: Number(r.prev_balance), amountPaid: Number(r.amount_paid), total: Number(r.total), status: r.status, estimated: !!r.estimated, issueDate: r.issue_date || "", periodStart: r.period_start || "", periodEnd: r.period_end || "" }; } },
   payments: { table: "payments", toRow: function (p) { return { id: p.id, bill_id: p.billId, amount: p.amount, date: p.date || null, method: p.method || null, note: p.note || null }; },
@@ -151,7 +151,7 @@ var TABLE_MAP = {
 var TABLE_COLUMNS = {
   customers: "id,name,company,contact,meter_no,install_date,address,custom_rate",
   wapda: "id,customer_id,month,prev_reading,curr_reading,rate,install_date,reading_date,estimated",
-  generator: "id,month,hours,kwh,fuel_liters,diesel_cost,note",
+  generator: "id,month,hours,kwh,fuel_liters,diesel_cost,other_costs,note",
   bills: "id,bill_no,customer_id,month,prev_reading,curr_reading,total_units,wapda_units,gen_units,gen_hours,wapda_rate,gen_rate,wapda_amount,gen_amount,elec_charges,blended_rate,other_charges,prev_balance,amount_paid,total,status,estimated,issue_date,period_start,period_end",
   payments: "id,bill_id,amount,date,method,note"
 };
@@ -478,7 +478,14 @@ function readBillFormCalc() {
   var wapdaRate = Number($("billWapdaRate").value);
   if (!wapdaRate && cust && cust.customRate != null) wapdaRate = cust.customRate;
   var genRate = Number($("billGenRate").value);
-  if (!genRate) { var g = genRecordFor(month); if (g) genRate = generatorCostPerUnit(g.dieselCost, g.kwh); }
+  if (!genRate) {
+    /* Inline generator figures win over the stored record: if the user
+       typed this month's kWh + diesel cost here, the cost/unit comes
+       from those numbers (and updates the live preview as they type). */
+    var inlineKwh = $("billGenKwh").value, inlineCost = $("billGenCost").value;
+    if (inlineKwh !== "" && inlineCost !== "") genRate = generatorCostPerUnit(Number(inlineCost), Number(inlineKwh));
+    else { var g = genRecordFor(month); if (g) genRate = generatorCostPerUnit(g.dieselCost, g.kwh); }
+  }
   var override = $("billOverride").checked ? Number($("billOverrideRate").value) : null;
   var prevBal = customerBalance(custId, $("billId").value || null);
   return computeBill({
@@ -836,7 +843,9 @@ if (typeof document !== "undefined") {
           id: $("genId").value || null, month: $("genMonth").value,
           hours: Number($("genHours").value), kwh: Number($("genKwh").value),
           fuelLiters: $("genFuel").value === "" ? null : Number($("genFuel").value),
-          dieselCost: Number($("genCost").value), note: $("genNote").value.trim()
+          dieselCost: Number($("genCost").value),
+          otherCosts: $("genOther").value === "" ? 0 : Number($("genOther").value),
+          note: $("genNote").value.trim()
         });
         $("genMsg").textContent = "Generator record saved."; $("genMsg").className = "msg ok";
         $("genForm").hidden = true; renderGenerator();
@@ -849,7 +858,7 @@ if (typeof document !== "undefined") {
     $("billFilterMonth").addEventListener("change", renderBills);
     $("billFilterCustomer").addEventListener("change", renderBills);
     $("billClearFilter").addEventListener("click", function () { $("billFilterMonth").value = ""; $("billFilterCustomer").value = ""; renderBills(); });
-    ["billCustomer", "billMonth", "billPeriodStart", "billPeriodEnd", "billPrev", "billCurr", "billWapdaRate", "billGenHours", "billGenRate", "billOther", "billOverride", "billOverrideRate"].forEach(function (id) {
+    ["billCustomer", "billMonth", "billPeriodStart", "billPeriodEnd", "billPrev", "billCurr", "billWapdaRate", "billGenHours", "billGenRate", "billOther", "billOverride", "billOverrideRate", "billGenKwh", "billGenFuel", "billGenCost", "billGenOther", "billWapdaInstall", "billWapdaReadingDate"].forEach(function (id) {
       $(id).addEventListener("input", function () { if (id === "billCustomer" || id === "billMonth") prefillBillForm(); updateBillCalc(); });
       $(id).addEventListener("change", function () { if (id === "billCustomer" || id === "billMonth") prefillBillForm(); updateBillCalc(); });
     });
@@ -870,8 +879,14 @@ if (typeof document !== "undefined") {
         if (!calc) throw new Error("Fill in the billing month first.");
         if (calc.periodDays <= 0) throw new Error("Reading period end must be on/after the start.");
         if (Number($("billCurr").value) < Number($("billPrev").value)) throw new Error("Current reading must be at least the previous reading.");
+        /* Inline generator section: kWh and diesel cost go together —
+           validate BEFORE saving the bill so a half-filled section
+           never leaves a saved bill behind. */
+        var genKwhV = $("billGenKwh").value, genCostV = $("billGenCost").value;
+        if ((genKwhV === "") !== (genCostV === "")) throw new Error("Enter both total kWh and diesel cost for the generator, or leave both blank.");
+        var month = $("billMonth").value;
         var b = saveBill({
-          id: $("billId").value || null, customerId: custId, month: $("billMonth").value,
+          id: $("billId").value || null, customerId: custId, month: month,
           periodStart: $("billPeriodStart").value, periodEnd: $("billPeriodEnd").value,
           prevReading: Number($("billPrev").value), currReading: Number($("billCurr").value),
           totalUnits: calc.totalUnits, wapdaUnits: calc.wapdaUnits, genUnits: calc.genUnits,
@@ -882,8 +897,42 @@ if (typeof document !== "undefined") {
           prevBalance: calc.prevBalance, total: calc.total,
           estimated: $("billEstimated").checked
         }, calc);
-        $("billMsg").textContent = "Bill " + b.billNo + " saved — " + fmt(b.total) + "."; $("billMsg").className = "msg ok";
-        $("billForm").hidden = true; renderBills(); renderDashboard(); openBill(b.id);
+        /* Inline WAPDA + generator records (optional sections): upsert
+           only when the user filled something in that section — blank
+           sections never touch the existing records. Existing ids are
+           reused, so this updates rather than duplicating. */
+        var savedExtra = [];
+        var genTouched = ["billGenKwh", "billGenFuel", "billGenCost", "billGenOther"].some(function (id) { return $(id).value !== ""; });
+        if (genTouched) {
+          var g0 = genRecordFor(month);
+          saveGenerator({
+            id: g0 ? g0.id : null, month: month,
+            hours: Number($("billGenHours").value) || 0,
+            kwh: genKwhV === "" ? (g0 ? g0.kwh : 0) : Number(genKwhV),
+            fuelLiters: $("billGenFuel").value === "" ? (g0 ? g0.fuelLiters : null) : Number($("billGenFuel").value),
+            dieselCost: genCostV === "" ? (g0 ? g0.dieselCost : 0) : Number(genCostV),
+            otherCosts: $("billGenOther").value === "" ? (g0 ? g0.otherCosts : 0) : Number($("billGenOther").value),
+            note: g0 ? g0.note : ""
+          });
+          savedExtra.push("Generator record");
+        }
+        var wapTouched = $("billWapdaInstall").value !== "" || $("billWapdaReadingDate").value !== "";
+        if (wapTouched) {
+          var w0 = state.wapda.find(function (r) { return r.customerId === custId && r.month === month; });
+          saveWapda({
+            id: w0 ? w0.id : null, customerId: custId, month: month,
+            prevReading: Number($("billPrev").value), currReading: Number($("billCurr").value),
+            rate: calc.wapdaRate,
+            installDate: $("billWapdaInstall").value === "" ? (w0 ? w0.installDate : "") : $("billWapdaInstall").value,
+            readingDate: $("billWapdaReadingDate").value === "" ? (w0 ? w0.readingDate : "") : $("billWapdaReadingDate").value,
+            estimated: $("billEstimated").checked
+          });
+          savedExtra.push("WAPDA record");
+        }
+        var savedMsg = "Bill " + b.billNo + " saved — " + fmt(b.total) + ".";
+        if (savedExtra.length) savedMsg += " " + savedExtra.join(" and ") + " saved too.";
+        $("billMsg").textContent = savedMsg; $("billMsg").className = "msg ok";
+        $("billForm").hidden = true; renderBills(); renderDashboard(); renderGenerator(); renderWapda(); openBill(b.id);
       } catch (err) { $("billMsg").textContent = err.message; $("billMsg").className = "msg err"; }
     });
 
@@ -980,6 +1029,7 @@ if (typeof document !== "undefined") {
     $("genMonth").value = g ? g.month : currentMonthKey();
     $("genHours").value = g ? g.hours : ""; $("genKwh").value = g ? g.kwh : "";
     $("genFuel").value = g && g.fuelLiters != null ? g.fuelLiters : ""; $("genCost").value = g ? g.dieselCost : "";
+    $("genOther").value = g && g.otherCosts != null ? g.otherCosts : "";
     $("genNote").value = g ? g.note || "" : "";
     $("genMsg").textContent = ""; $("genForm").hidden = false; updateGenCalc();
     $("genForm").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1006,6 +1056,17 @@ if (typeof document !== "undefined") {
     $("billGenHours").value = b ? b.genHours : "";
     $("billGenRate").value = b ? b.genRate : "";
     $("billOther").value = b ? b.otherCharges : 0;
+    /* Inline WAPDA + generator sections: for an edit, show the month's
+       existing records; for a new bill leave blank — prefillBillForm
+       fills them from the stored records (only-if-empty). */
+    var ge = b ? genRecordFor(b.month) : null;
+    $("billGenKwh").value = ge ? ge.kwh : "";
+    $("billGenFuel").value = ge && ge.fuelLiters != null ? ge.fuelLiters : "";
+    $("billGenCost").value = ge ? ge.dieselCost : "";
+    $("billGenOther").value = ge && ge.otherCosts != null ? ge.otherCosts : "";
+    var we = b ? state.wapda.find(function (r) { return r.customerId === b.customerId && r.month === b.month; }) : null;
+    $("billWapdaInstall").value = we ? we.installDate || "" : "";
+    $("billWapdaReadingDate").value = we ? we.readingDate || "" : "";
     $("billEstimated").checked = b ? !!b.estimated : false;
     $("billOverride").checked = false; $("billOverrideRate").value = ""; $("billOverrideRate").disabled = true;
     $("billMsg").textContent = ""; $("billForm").hidden = false;
@@ -1019,11 +1080,21 @@ if (typeof document !== "undefined") {
     if (cust) {
       if ($("billPrev").value === "") $("billPrev").value = lastReadingFor(cust.id) || 0;
       if (cust.customRate != null && !$("billWapdaRate").dataset.touched) $("billWapdaRate").value = cust.customRate;
+      /* WAPDA dates for this customer + month, if a record exists. */
+      var w = state.wapda.find(function (r) { return r.customerId === cust.id && r.month === month; });
+      if (w) {
+        if ($("billWapdaInstall").value === "") $("billWapdaInstall").value = w.installDate || "";
+        if ($("billWapdaReadingDate").value === "") $("billWapdaReadingDate").value = w.readingDate || "";
+      }
     }
     var g = genRecordFor(month);
     if (g) {
       if ($("billGenHours").value === "") $("billGenHours").value = g.hours;
       if ($("billGenRate").value === "") $("billGenRate").value = round2(generatorCostPerUnit(g.dieselCost, g.kwh));
+      if ($("billGenKwh").value === "") $("billGenKwh").value = g.kwh;
+      if ($("billGenFuel").value === "" && g.fuelLiters != null) $("billGenFuel").value = g.fuelLiters;
+      if ($("billGenCost").value === "") $("billGenCost").value = g.dieselCost;
+      if ($("billGenOther").value === "" && g.otherCosts != null) $("billGenOther").value = g.otherCosts;
     }
     if (!$("billPeriodStart").value) {
       var d = new Date(month + "-01T00:00:00");

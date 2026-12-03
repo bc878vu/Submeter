@@ -129,6 +129,7 @@
         <label>Total kWh produced *<input id="genKwh" class="input" type="number" min="0" step="0.01" required></label>
         <label>Fuel used (litres)<input id="genFuel" class="input" type="number" min="0" step="0.01"></label>
         <label>Total diesel cost (Rs) *<input id="genCost" class="input" type="number" min="0" step="0.01" required></label>
+        <label>Other costs (Rs)<input id="genOther" class="input" type="number" min="0" step="0.01"></label>
         <label>Note<input id="genNote" class="input"></label>
       </div>
       <div id="genCalc" class="calc"></div>
@@ -151,7 +152,7 @@
     <form id="billForm" class="card form" hidden>
       <h3 id="billFormTitle">New Bill — dynamic projection</h3>
       <input type="hidden" id="billId">
-      <p class="hint">Enter a partial-period reading: the app projects it to the full month (daily average &times; days in month) and splits the units between WAPDA and generator by the generator-hours share of the month. The printed bill is always presented as the full month&rsquo;s bill.</p>
+      <p class="hint">Enter a partial-period reading: the app projects it to the full month (daily average &times; days in month) and splits the units between WAPDA and generator by the generator-hours share of the month. The printed bill is always presented as the full month&rsquo;s bill. You can also fill WAPDA and generator details here — they are saved as the month&rsquo;s records.</p>
       <div class="form-grid">
         <label>Customer *<select id="billCustomer" class="input"></select></label>
         <label>New customer name (if not listed)<input id="billNewCustomer" class="input" placeholder="Leave blank to use selected customer"></label>
@@ -168,6 +169,14 @@
         <label class="check"><input type="checkbox" id="billEstimated"> Estimated bill</label>
         <label class="check"><input type="checkbox" id="billOverride"> Manual combined-rate override
           <input id="billOverrideRate" class="input" type="number" min="0" step="0.01" placeholder="Rs/unit" disabled></label>
+        <h4 class="form-group">WAPDA record (optional)</h4>
+        <label>Install date<input id="billWapdaInstall" class="input" type="date"></label>
+        <label>Reading date<input id="billWapdaReadingDate" class="input" type="date"></label>
+        <h4 class="form-group">Generator details (optional)</h4>
+        <label>Total kWh produced<input id="billGenKwh" class="input" type="number" min="0" step="0.01"></label>
+        <label>Fuel used (litres)<input id="billGenFuel" class="input" type="number" min="0" step="0.01"></label>
+        <label>Total diesel cost (Rs)<input id="billGenCost" class="input" type="number" min="0" step="0.01"></label>
+        <label>Other costs (Rs)<input id="billGenOther" class="input" type="number" min="0" step="0.01"></label>
       </div>
       <div id="billCalc" class="calc"></div>
       <div class="row">
