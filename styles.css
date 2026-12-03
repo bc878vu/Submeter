@@ -85,8 +85,8 @@ main{padding:12px 16px calc(24px + 64px);max-width:1180px;margin:0 auto}
 .stat .value{font-size:20px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat .sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .month-pick{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#334155}
-.month-pick input[type=month]{width:auto;margin:0;padding:8px 10px;min-height:38px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:13.5px;background:#fff;color:var(--text)}
-.month-pick input[type=month]:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.month-pick input[type=month],.month-pick select{width:auto;margin:0;padding:8px 10px;min-height:38px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:13.5px;background:#fff;color:var(--text)}
+.month-pick input[type=month]:focus,.month-pick select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
 /* Dashboard supply-mix bar: graph-style — % labels inside the segments,
    animated grow on render, compact title row with a "latest month" tag. */
 .mix-head{display:flex;justify-content:space-between;align-items:center;gap:8px}

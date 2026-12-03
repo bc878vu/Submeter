@@ -426,6 +426,60 @@ function latestMonthWithMixData() {
   return months.sort()[months.length - 1];
 }
 
+/* Supply mix across ALL months (for the "All months" view): bills summed
+   directly; when there are no bills at all, the per-month WAPDA
+   projections are summed. Returns null when nothing has data. */
+function supplyMixAll() {
+  var w = 0, g = 0, have = false;
+  state.bills.forEach(function (b) { w += Number(b.wapdaUnits) || 0; g += Number(b.genUnits) || 0; have = true; });
+  if (!have) {
+    var months = {};
+    state.wapda.forEach(function (r) { months[r.month] = true; });
+    var keys = Object.keys(months).sort();
+    if (!keys.length) return null;
+    keys.forEach(function (k) { var m = supplyMixFor(k); if (m) { w += m.wapda; g += m.gen; have = true; } });
+  }
+  var total = w + g;
+  if (!have || total <= 0) return null;
+  return { wapda: round2(w), gen: round2(g), total: round2(total),
+    wapdaPct: Math.round(w / total * 1000) / 10, genPct: Math.round(g / total * 1000) / 10 };
+}
+
+/* Shift a "YYYY-MM" key by n months (pure string maths — no Date, so no
+   timezone day-shift). */
+function addMonths(key, n) {
+  var y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n;
+  y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+  return y + "-" + String(m + 1).padStart(2, "0");
+}
+
+/* Dashboard month selector: "All months" on top, then one month at a time
+   as before (current month ±12, extended to cover any month that has
+   data). Rebuilt on every Dashboard render so new data months appear;
+   the current selection is preserved. */
+function fillDashMonthOptions() {
+  var sel = $("dashMonth");
+  if (!sel || sel.tagName !== "SELECT") return;
+  var cur = sel.value;
+  var cm = currentMonthKey();
+  var months = state.bills.map(function (b) { return b.month; })
+    .concat(state.wapda.map(function (w) { return w.month; }))
+    .concat(state.generator.map(function (g) { return g.month; }));
+  var start = addMonths(cm, -12), end = addMonths(cm, 12);
+  if (months.length) {
+    var sorted = months.slice().sort();
+    if (sorted[0] < start) start = sorted[0];
+    if (sorted[sorted.length - 1] > end) end = sorted[sorted.length - 1];
+  }
+  var html = '<option value="all">All months</option>';
+  for (var k = start; k <= end; k = addMonths(k, 1)) {
+    html += '<option value="' + k + '">' + esc(monthLabel(k)) + '</option>';
+  }
+  sel.innerHTML = html;
+  sel.value = cur || cm;
+  if (!sel.value) sel.value = cm; // preserved value fell outside the range
+}
+
 /* Skeleton shimmer for the Dashboard while the first cloud sync runs.
    renderDashboard() overwrites these containers, so any render clears it. */
 function showDashboardSkeleton() {
@@ -437,13 +491,16 @@ function showDashboardSkeleton() {
 }
 
 function renderDashboard() {
+  fillDashMonthOptions();
   var mk = $("dashMonth").value || currentMonthKey();
-  var bills = monthBills(mk);
+  var isAll = mk === "all";
+  var bills = isAll ? state.bills.slice() : monthBills(mk);
   var totalUnits = bills.reduce(function (s, b) { return s + (Number(b.totalUnits) || 0); }, 0);
   var totalCost = bills.reduce(function (s, b) { return s + (Number(b.total) || 0); }, 0);
   var pendingAmt = bills.reduce(function (s, b) { return s + Math.max(0, (Number(b.total) || 0) - (Number(b.amountPaid) || 0)); }, 0);
-  var gen = genRecordFor(mk);
-  var genHours = gen ? Number(gen.hours) : 0;
+  var genHours = isAll
+    ? state.generator.reduce(function (s, g) { return s + (Number(g.hours) || 0); }, 0)
+    : (function () { var gen = genRecordFor(mk); return gen ? Number(gen.hours) : 0; })();
   /* Stat cards: label + value only — no subtitle text (neat, clean). */
   $("dashCards").innerHTML =
     statCard("Total customers", state.customers.length, "") +
@@ -452,21 +509,24 @@ function renderDashboard() {
     statCard("Bills generated", bills.length, "") +
     statCard("Pending amount", fmt(pendingAmt), "") +
     statCard("Generator hours", fmtNum(genHours, 1) + " hrs", "");
-  /* Supply mix strip: the selected month when it has data; otherwise the
-     latest month that has data, so the feature stays visible in every month
-     (the title names the month actually shown). Hidden only when no month
-     has data at all. */
-  var mix = supplyMixFor(mk);
-  var mixMonth = mk;
-  if (!mix) {
-    var latest = latestMonthWithMixData();
-    if (latest && latest !== mk) { mix = supplyMixFor(latest); mixMonth = latest; }
+  /* Supply mix strip: "All months" aggregates every month; a single month
+     shows that month when it has data, otherwise the latest month that
+     has data (the title names the month actually shown). Hidden only when
+     no month has data at all. */
+  var mix, mixMonth = mk, mixTag = "";
+  if (isAll) { mix = supplyMixAll(); mixTag = "all months"; }
+  else {
+    mix = supplyMixFor(mk);
+    if (!mix) {
+      var latest = latestMonthWithMixData();
+      if (latest && latest !== mk) { mix = supplyMixFor(latest); mixMonth = latest; mixTag = "latest month"; }
+    }
   }
   var mx = $("dashMix");
   if (!mix) { mx.innerHTML = ""; }
   else {
     mx.innerHTML = '<div class="card"><div class="mix-head"><h3>Supply mix' + (mixMonth !== mk ? ' — ' + esc(monthLabel(mixMonth)) : '') + '</h3>' +
-      (mixMonth !== mk ? '<span class="mix-tag">latest month</span>' : '') + '</div>' +
+      (mixTag ? '<span class="mix-tag">' + mixTag + '</span>' : '') + '</div>' +
       '<div class="mix-bar"><div class="mix-wapda" style="width:' + mix.wapdaPct + '%">' + (mix.wapdaPct >= 10 ? '<span>' + mix.wapdaPct + '%</span>' : '') + '</div><div class="mix-gen" style="width:' + mix.genPct + '%">' + (mix.genPct >= 10 ? '<span>' + mix.genPct + '%</span>' : '') + '</div></div>' +
       '<div class="mix-legend"><span><span class="mix-dot" style="background:var(--navy)"></span>WAPDA <b>' + fmtNum(mix.wapda, 2) + ' units</b> · ' + mix.wapdaPct + '%</span>' +
       '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span></div></div>';
@@ -944,6 +1004,7 @@ if (typeof document !== "undefined") {
       });
     }
     var cm = currentMonthKey();
+    fillDashMonthOptions();
     ["dashMonth", "repMonth"].forEach(function (id) { $(id).value = cm; });
     /* Dashboard month had no change listener (stale numbers until tab switch) — fixed. */
     $("dashMonth").addEventListener("change", renderDashboard);
