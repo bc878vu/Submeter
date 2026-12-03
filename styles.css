@@ -133,6 +133,7 @@ table.data th{background:#f8fafc;font-size:12px;text-transform:uppercase;letter-
 table.data td.num,table.data th.num{text-align:right;font-variant-numeric:tabular-nums}
 table.data tbody tr:nth-child(even) td{background:#f8fafc}
 table.data tbody tr:hover td{background:#eff6ff}
+table.data tbody tr[data-view-bill]{cursor:pointer}
 .empty{color:var(--muted);padding:14px;text-align:center}
 
 /* Reports: compact filter bar — controls bottom-aligned with their inputs,
