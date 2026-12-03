@@ -418,6 +418,14 @@ function supplyMixFor(monthKey) {
     wapdaPct: Math.round(w / total * 1000) / 10, genPct: Math.round(g / total * 1000) / 10 };
 }
 
+/* Latest month that has supply-mix data (a bill or a WAPDA record). */
+function latestMonthWithMixData() {
+  var months = state.bills.map(function (b) { return b.month; })
+    .concat(state.wapda.map(function (w) { return w.month; }));
+  if (!months.length) return null;
+  return months.sort()[months.length - 1];
+}
+
 /* Skeleton shimmer for the Dashboard while the first cloud sync runs.
    renderDashboard() overwrites these containers, so any render clears it. */
 function showDashboardSkeleton() {
@@ -444,15 +452,24 @@ function renderDashboard() {
     statCard("Bills generated", bills.length, "") +
     statCard("Pending amount", fmt(pendingAmt), "") +
     statCard("Generator hours", fmtNum(genHours, 1) + " hrs", "");
-  /* Supply mix strip for the selected month (hidden when no data). */
+  /* Supply mix strip: the selected month when it has data; otherwise the
+     latest month that has data, so the feature stays visible in every month
+     (the title names the month actually shown). Hidden only when no month
+     has data at all. */
   var mix = supplyMixFor(mk);
+  var mixMonth = mk;
+  if (!mix) {
+    var latest = latestMonthWithMixData();
+    if (latest && latest !== mk) { mix = supplyMixFor(latest); mixMonth = latest; }
+  }
   var mx = $("dashMix");
   if (!mix) { mx.innerHTML = ""; }
   else {
-    mx.innerHTML = '<div class="card"><h3>Supply mix</h3>' +
+    mx.innerHTML = '<div class="card"><h3>Supply mix' + (mixMonth !== mk ? ' — ' + esc(monthLabel(mixMonth)) : '') + '</h3>' +
       '<div class="mix-bar"><div class="mix-wapda" style="width:' + mix.wapdaPct + '%"></div><div class="mix-gen" style="width:' + mix.genPct + '%"></div></div>' +
       '<div class="mix-legend"><span><span class="mix-dot" style="background:var(--navy)"></span>WAPDA <b>' + fmtNum(mix.wapda, 2) + ' units</b> · ' + mix.wapdaPct + '%</span>' +
-      '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span></div></div>';
+      '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span></div>' +
+      (mixMonth !== mk ? '<p class="mix-note">Latest month with data</p>' : '') + '</div>';
   }
   /* Monthly cost trend chart (all months with bills — not month-scoped, so
      it also shows when the selected month has no bills yet). */
