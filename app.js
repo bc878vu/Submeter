@@ -398,7 +398,7 @@ function supplyMixFor(monthKey) {
 /* Skeleton shimmer for the Dashboard while the first cloud sync runs.
    renderDashboard() overwrites these containers, so any render clears it. */
 function showDashboardSkeleton() {
-  var sk = '<div class="stat skel"><div class="skel-bar"></div><div class="skel-bar big"></div><div class="skel-bar" style="width:70%"></div></div>';
+  var sk = '<div class="stat skel"><div class="skel-bar"></div><div class="skel-bar big"></div></div>';
   $("dashCards").innerHTML = sk + sk + sk + sk + sk + sk;
   $("dashMix").innerHTML = "";
   $("dashBills").innerHTML = '<div class="card"><div class="skel-bar" style="width:40%"></div><div class="skel-bar big" style="margin-top:10px"></div><div class="skel-bar" style="margin-top:8px"></div><div class="skel-bar" style="margin-top:8px;width:80%"></div></div>';
@@ -409,43 +409,43 @@ function renderDashboard() {
   var bills = monthBills(mk);
   var totalUnits = bills.reduce(function (s, b) { return s + (Number(b.totalUnits) || 0); }, 0);
   var totalCost = bills.reduce(function (s, b) { return s + (Number(b.total) || 0); }, 0);
-  var paid = bills.filter(function (b) { return b.status === "paid"; }).length;
-  var pending = bills.filter(function (b) { return b.status !== "paid"; }).length;
   var pendingAmt = bills.reduce(function (s, b) { return s + Math.max(0, (Number(b.total) || 0) - (Number(b.amountPaid) || 0)); }, 0);
   var gen = genRecordFor(mk);
   var genHours = gen ? Number(gen.hours) : 0;
+  /* Stat cards: label + value only — no subtitle text (neat, clean). */
   $("dashCards").innerHTML =
     statCard("Total customers", state.customers.length, "") +
-    statCard("Units (" + monthLabel(mk) + ")", fmtNum(totalUnits, 2), "projected full-month units") +
-    statCard("Total cost", fmt(totalCost), monthLabel(mk)) +
-    statCard("Bills generated", bills.length, paid + " paid · " + pending + " pending") +
-    statCard("Pending amount", fmt(pendingAmt), pending + " bill(s) outstanding") +
-    statCard("Generator hours", fmtNum(genHours, 1) + " hrs", gen ? fmtNum(Number(gen.kwh), 0) + " kWh produced" : "no record this month");
+    statCard("Units", fmtNum(totalUnits, 2), "") +
+    statCard("Total cost", fmt(totalCost), "") +
+    statCard("Bills generated", bills.length, "") +
+    statCard("Pending amount", fmt(pendingAmt), "") +
+    statCard("Generator hours", fmtNum(genHours, 1) + " hrs", "");
   /* Supply mix strip for the selected month (hidden when no data). */
   var mix = supplyMixFor(mk);
   var mx = $("dashMix");
   if (!mix) { mx.innerHTML = ""; }
   else {
-    mx.innerHTML = '<div class="card"><h3>Supply mix — ' + esc(monthLabel(mk)) + '</h3>' +
+    mx.innerHTML = '<div class="card"><h3>Supply mix</h3>' +
       '<div class="mix-bar"><div class="mix-wapda" style="width:' + mix.wapdaPct + '%"></div><div class="mix-gen" style="width:' + mix.genPct + '%"></div></div>' +
       '<div class="mix-legend"><span><span class="mix-dot" style="background:var(--navy)"></span>WAPDA <b>' + fmtNum(mix.wapda, 2) + ' units</b> · ' + mix.wapdaPct + '%</span>' +
-      '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span>' +
-      '<span>Total <b>' + fmtNum(mix.total, 2) + ' units</b></span></div></div>';
+      '<span><span class="mix-dot" style="background:var(--amber)"></span>Generator <b>' + fmtNum(mix.gen, 2) + ' units</b> · ' + mix.genPct + '%</span></div></div>';
   }
-  /* ALL bills (every month, newest first — the list is not month-filtered;
-     the stat cards above still follow the selected month). Tapping a row
-     opens the bill. The Outstanding-balances section stays off the
-     Dashboard — it lives only on the Reports page. */
+  /* ALL bills (every month, newest first) as clean two-line rows:
+     bill no. + customer · month on the left, amount + status on the right.
+     Tapping a row opens the bill. */
   var db = $("dashBills");
   var allBills = state.bills.slice().sort(function (a, b) { return (b.month + (b.billNo || "")).localeCompare(a.month + (a.billNo || "")); });
   if (!allBills.length) {
     db.innerHTML = '<div class="card"><h3>Bills</h3><p class="empty">No bills yet.</p></div>';
   } else {
-    db.innerHTML = '<div class="card"><h3>Bills</h3><table class="data"><thead><tr><th>Bill No.</th><th>Month</th><th>Customer</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' +
+    db.innerHTML = '<div class="card bill-list-card"><h3>Bills</h3><div class="bill-list">' +
       allBills.map(function (b) {
         var c = customerById(b.customerId);
-        return '<tr data-view-bill="' + b.id + '"><td>' + esc(b.billNo) + (b.estimated ? ' <span class="badge grey">Est.</span>' : "") + '</td><td>' + esc(monthLabel(b.month)) + '</td><td>' + esc(c ? c.name : "—") + '</td><td class="num">' + fmt(b.total) + '</td><td>' + statusBadge(b.status) + '</td></tr>';
-      }).join("") + "</tbody></table></div>";
+        return '<div class="bill-row" data-view-bill="' + b.id + '">' +
+          '<div class="bill-main"><span class="bill-no">' + esc(b.billNo) + '</span>' + (b.estimated ? ' <span class="badge grey">Est.</span>' : "") +
+          '<div class="bill-sub">' + esc(c ? c.name : "—") + ' · ' + esc(monthLabel(b.month)) + '</div></div>' +
+          '<div class="bill-side"><span class="bill-amt">' + fmt(b.total) + '</span>' + statusBadge(b.status) + '</div></div>';
+      }).join("") + "</div></div>";
   }
   labelTableCells();
 }
