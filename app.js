@@ -686,17 +686,17 @@ if (typeof document !== "undefined") {
   function init() {
     loadLocal();
     setupPwa();
-    /* Connection banner: empty config = local-only mode, never a crash. */
+    /* Connection dot: empty config = local-only mode, never a crash. */
     if (!supabaseClient) {
       $("sbBanner").hidden = false;
-      $("connBadge").textContent = "Supabase not connected yet";
-      $("connBadge").className = "badge warn";
+      $("connDot").className = "conn-dot warn";
+      $("connDot").title = "Supabase not connected yet";
     } else {
-      $("connBadge").textContent = "Supabase configured — syncing…";
-      $("connBadge").className = "badge grey";
+      $("connDot").className = "conn-dot sync";
+      $("connDot").title = "Supabase configured — syncing…";
       loadFromSupabase().then(function (ok) {
-        if (ok) { saveLocal(); renderAll(); $("connBadge").textContent = "Supabase connected"; $("connBadge").className = "badge ok"; }
-        else { $("connBadge").textContent = "Supabase configured — local mode (tables missing?)"; $("connBadge").className = "badge warn"; $("sbBanner").hidden = false; $("sbBanner").innerHTML = "<strong>Supabase is configured but the tables could not be read.</strong> Run the project SQL in Supabase first. Data is stored locally in this browser meanwhile."; }
+        if (ok) { saveLocal(); renderAll(); $("connDot").className = "conn-dot ok"; $("connDot").title = "Supabase connected"; }
+        else { $("connDot").className = "conn-dot warn"; $("connDot").title = "Supabase configured — local mode (tables missing?)"; $("sbBanner").hidden = false; $("sbBanner").innerHTML = "<strong>Supabase is configured but the tables could not be read.</strong> Run the project SQL in Supabase first. Data is stored locally in this browser meanwhile."; }
       });
     }
     var cm = currentMonthKey();

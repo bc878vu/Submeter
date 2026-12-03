@@ -28,13 +28,7 @@
       <p>Sub-Meter Electricity Billing &middot; Lahore</p>
     </div>
   </div>
-  <div class="top-actions">
-    <span id="connBadge" class="badge warn">Supabase not connected yet</span>
-    <button class="btn install" id="installBtn" type="button" hidden>Install App</button>
-    <button class="btn ghost" id="backupBtn" type="button">Backup (JSON)</button>
-    <label class="btn ghost file-btn" for="restoreFile">Restore (JSON)</label>
-    <input type="file" id="restoreFile" accept="application/json,.json" hidden>
-  </div>
+  <span id="connDot" class="conn-dot warn" title="Supabase not connected yet"></span>
 </header>
 
 <div id="sbBanner" class="banner warn" hidden>
@@ -270,6 +264,12 @@
 
 <footer class="footer">
   <p>Future Fashion Pvt Ltd &middot; Sub-Meter Electricity Billing &middot; All amounts in PKR</p>
+  <div class="footer-actions">
+    <button class="btn install small" id="installBtn" type="button" hidden>Install App</button>
+    <button class="btn ghost small" id="backupBtn" type="button">Backup (JSON)</button>
+    <label class="btn ghost small file-btn" for="restoreFile">Restore (JSON)</label>
+    <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+  </div>
 </footer>
 
 <script defer src="app.js"></script>
